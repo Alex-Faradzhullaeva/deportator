@@ -1,0 +1,50 @@
+```mermaid
+sequenceDiagram
+    actor Owner as Собственник
+    participant NC as NotificationController
+    participant NS as NotificationService
+    participant DC as DeadlineCalculator
+    participant DRR as DeadlineRuleRepository
+    participant FS as FileStorage
+    participant NR as NotificationRepository
+    participant SHR as StatusHistoryRepository
+
+    Owner->>NC: POST /notifications (данные формы, файлы)
+    NC->>NC: проверить, что роль owner
+    NC->>NS: submit(ownerId, form, files)
+
+    alt Файлы не приложены
+        NS-->>NC: ошибка "нужны копии документов"
+        NC-->>Owner: 400, сообщение об ошибке
+    else Данные заполнены
+        NS->>DC: calculate(citizenship, category, wasRegistered, entryDate, arrivalDate)
+        DC->>DRR: findMatching(citizenship, category, wasRegistered)
+        DRR-->>DC: подходящие правила
+        DC->>DC: взять правило с наибольшим priority
+        DC->>DC: deadline = дата отсчёта + deadlineDays
+        DC-->>NS: rule, deadlineDate
+
+        NS->>NR: save(notification) со статусом "отправлено"
+        NR-->>NS: notificationId
+        loop Для каждого файла
+            NS->>FS: upload(file)
+            FS-->>NS: fileKey
+            NS->>NR: addAttachment(notificationId, docType, fileKey)
+        end
+        NS->>SHR: add(notificationId, "отправлено", ownerId)
+        NS->>NS: overdue = deadlineDate < sentAt
+        NS-->>NC: notification, overdue
+        NC-->>Owner: 201, номер уведомления, срок постановки, признак просрочки
+    end
+```
+
+## Пояснения
+
+Выбран юзкейс "Отправить уведомление о постановке на учёт" (вместе с включёнными в него "Определить сроки по гражданству" и "Прикрепить копии документов").
+
+- **NotificationController** принимает запрос от собственника, проверяет его роль и передаёт данные в сервис.
+- **NotificationService** отвечает за подачу уведомления: проверяет, что документы приложены, сохраняет уведомление, файлы и запись в истории статусов. Если документов нет, уведомление не создаётся и собственник получает ошибку.
+- **DeadlineCalculator** выбирает правило срока через **DeadlineRuleRepository** по гражданству, категории иностранца и тому, состоял ли он раньше на учёте. Если подходит несколько правил (например, общее правило для всех стран и конкретное для страны), берётся правило с большим приоритетом. Дата отсчёта зависит от правила: дата въезда или дата прибытия.
+- Если рассчитанный срок уже прошёл, уведомление всё равно принимается, потому что встать на учёт нужно в любом случае. Признак считается из deadline_date и sent_at и возвращается собственнику в ответе, чтобы фронт показал предупреждение. То же справедливо и для сотрудника.
+- **FileStorage** загружает файлы в S3 и возвращает fileKey, а в БД через **NotificationRepository** записываются только эти ключи (ATTACHMENT).
+- **StatusHistoryRepository** добавляет первую запись в историю статусов, по ней потом собственник видит, как менялся статус.
