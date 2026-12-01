@@ -16,7 +16,7 @@ sequenceDiagram
     alt Файлы не приложены
         NS-->>NC: ошибка "нужны копии документов"
         NC-->>Owner: 400, сообщение об ошибке
-    else Данные заполнены
+    else Файлы приложены
         NS->>DC: calculate(citizenship, category, wasRegistered, placeChanged, entryDate, arrivalDate)
         DC->>DRR: findMatching(citizenship, category, wasRegistered, placeChanged)
         DRR-->>DC: подходящие правила
