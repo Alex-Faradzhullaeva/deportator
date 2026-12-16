@@ -1,0 +1,23 @@
+image: ghcr.io/pnpm/pnpm:latest
+
+.install-node: &install-node
+  before_script:
+    - pnpm runtime set node lts -g
+
+cache:
+  paths:
+    - solution/node_modules/
+
+lint:
+  <<: *install-node
+  script:
+    - cd solution
+    - pnpm install
+    - pnpm lint
+
+build:
+  <<: *install-node
+  script:
+    - cd solution
+    - pnpm install
+    - pnpm build

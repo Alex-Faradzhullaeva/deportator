@@ -1,0 +1,9 @@
+{
+  "sourceRoot": "src",
+  "entryFile": "src/main",
+  "compilerOptions": {
+    "builder": "swc",
+    "typeCheck": true,
+    "deleteOutDir": true
+  }
+}
