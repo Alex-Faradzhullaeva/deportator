@@ -111,9 +111,17 @@ classDiagram
 
     class NotificationController {
         +submit(ownerId, notificationId, form, files)
+        +get(ownerId, notificationId) Notification
     }
     class NotificationService {
         +submit(ownerId, notificationId, form, files)
+        +get(ownerId, notificationId) Notification
+    }
+    class RegistrationDocumentController {
+        +get(ownerId, notificationId) RegistrationDocument
+    }
+    class RegistrationDocumentService {
+        +get(ownerId, notificationId) RegistrationDocument
     }
     class OfficerService {
         +open(notificationId, officerId)
@@ -194,8 +202,7 @@ classDiagram
 
 Диаграмма классов покрывает тот же юзкейс "Отправить уведомление о постановке на учёт" (от подачи до результата), что и диаграммы последовательностей, плюс вход по телефону.
 
-- Сущности не просто хранят поля, у каждой есть поведение: **Notification** сам управляет своей жизнью — переводит себя из статуса в статус (submit, startReview, returnForRevision, resubmit, register, reject) и хранит дату отправки, **DeadlineRule** сам отвечает, подходит ли он по четырём признакам (matches), и знает, от какой даты считать срок (baseDate), **PhoneConfirmation** проверяет код и срок его действия.
+- Сущности включают в себя поведение: **Notification** сам управляет своей жизнью — переводит себя из статуса в статус (submit, startReview, returnForRevision, resubmit, register, reject) и хранит дату отправки, **DeadlineRule** сам отвечает, подходит ли он по четырём признакам (matches), и знает, от какой даты считать срок (baseDate), **PhoneConfirmation** проверяет код и срок его действия.
 - Ответственность размазана по слоям: **NotificationController** принимает запрос и проверяет роль, **NotificationService** ведёт подачу (та же логика, что на диаграмме последовательностей: сначала черновик, файлы в S3 через **FileStorage**, и только потом статус "отправлено" и запись в истории), **OfficerService** ведёт рассмотрение — открытие, доработка с запросом, отказ или загрузка документа о постановке, **AuthService** делает регистрацию и вход по телефону с SMS-кодом.
 - **DeadlineCalculator** не дублирует правила: он берёт у **DeadlineRuleRepository** подходящие правила, выбирает с наибольшим priority и считает срок от даты, которую подсказало само правило (въезд или прибытие).
-- Репозитории — только доступ к данным: та же сигнатура, что на диаграмме последовательностей (save, addAttachment, add, findMatching), плюс поиск черновика по id и история по уведомлению.
-- Состав сущностей один в один с ER-диаграммой (USER, PHONE_CONFIRMATION, COUNTRY, DEADLINE_RULE, NOTIFICATION, STATUS_HISTORY, REVISION_REQUEST, ATTACHMENT, REGISTRATION_DOCUMENT), имена полей переведены в camelCase. В БД через репозитории попадают те же поля, файлы лежат в S3, в базе только fileKey.
+- Репозитории - только доступ к данным: та же сигнатура, что на диаграмме последовательностей (save, addAttachment, add, findMatching), плюс поиск черновика по id и история по уведомлению.
