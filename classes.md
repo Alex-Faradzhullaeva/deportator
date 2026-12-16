@@ -129,6 +129,12 @@ classDiagram
         +reject(notificationId, officerId, reason)
         +approve(notificationId, officerId, documentFile)
     }
+    class OfficerController {
+        +open(notificationId, officerId)
+        +sendForRevision(notificationId, officerId, comment)
+        +reject(notificationId, officerId, reason)
+        +approve(notificationId, officerId, documentFile)
+    }
     class AuthService {
         +startRegistration(phone)
         +confirmPhone(phone, code)
@@ -161,7 +167,10 @@ classDiagram
         +findById(notificationId) Notification
         +addAttachment(notificationId, docType, fileKey)
         +addRevisionRequest(notificationId, request)
+        +findOpenRevisionRequest(notificationId) RevisionRequest
+        +saveRevisionRequest(request)
         +setRegistrationDocument(notificationId, document)
+        +findRegistrationDocument(notificationId) RegistrationDocument
         +findByOwner(ownerId) List~Notification~
     }
     class StatusHistoryRepository {
@@ -188,6 +197,10 @@ classDiagram
     NotificationService --> StatusHistoryRepository
     NotificationService --> DeadlineCalculator
     NotificationService --> FileStorage
+    RegistrationDocumentController --> RegistrationDocumentService
+    RegistrationDocumentService --> NotificationRepository
+    RegistrationDocumentService --> FileStorage
+    OfficerController --> OfficerService
     OfficerService --> NotificationRepository
     OfficerService --> StatusHistoryRepository
     OfficerService --> FileStorage
