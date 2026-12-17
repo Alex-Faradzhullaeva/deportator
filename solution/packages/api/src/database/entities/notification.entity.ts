@@ -1,0 +1,119 @@
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from "typeorm";
+import { ForeignerCategory, NotificationStatus } from "../../common/enums.js";
+import { DomainError } from "../../common/domain-error.js";
+import { Country } from "./country.entity.js";
+import { DeadlineRule } from "./deadline-rule.entity.js";
+import { User } from "./user.entity.js";
+
+@Entity("notifications")
+export class Notification {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @ManyToOne(() => User, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "owner_id" })
+  owner!: User;
+
+  @ManyToOne(() => DeadlineRule, { nullable: true, onDelete: "SET NULL" })
+  @JoinColumn({ name: "deadline_rule_id" })
+  rule!: DeadlineRule | null;
+
+  @Column({ type: "varchar" })
+  foreignerLastName!: string;
+
+  @Column({ type: "varchar" })
+  foreignerFirstName!: string;
+
+  @Column({ type: "date" })
+  foreignerBirthDate!: string;
+
+  @ManyToOne(() => Country)
+  @JoinColumn({ name: "citizenship_iso_code" })
+  citizenship!: Country;
+
+  @Column({ type: "enum", enum: ForeignerCategory })
+  category!: ForeignerCategory;
+
+  @Column({ type: "boolean" })
+  wasRegistered!: boolean;
+
+  @Column({ type: "boolean" })
+  placeChanged!: boolean;
+
+  @Column({ type: "varchar" })
+  propertyAddress!: string;
+
+  @Column({ type: "date" })
+  entryDate!: string;
+
+  @Column({ type: "date" })
+  arrivalDate!: string;
+
+  @Column({ type: "date", nullable: true })
+  deadlineDate!: string | null;
+
+  @Column({ type: "enum", enum: NotificationStatus })
+  status!: NotificationStatus;
+
+  @Column({ type: "timestamptz", nullable: true })
+  sentAt!: Date | null;
+
+  submit(now: Date): void {
+    if (this.status !== NotificationStatus.Draft) {
+      throw new DomainError("Only a draft notification can be submitted");
+    }
+    this.sentAt = now;
+    this.status = NotificationStatus.Sent;
+  }
+
+  startReview(): void {
+    if (this.status !== NotificationStatus.Sent) {
+      throw new DomainError("Only a sent notification can be taken for review");
+    }
+    this.status = NotificationStatus.UnderReview;
+  }
+
+  returnForRevision(): void {
+    if (this.status !== NotificationStatus.UnderReview) {
+      throw new DomainError(
+        "Only a notification under review can be returned for revision",
+      );
+    }
+    this.status = NotificationStatus.UnderRevision;
+  }
+
+  resubmit(now: Date): void {
+    if (this.status !== NotificationStatus.UnderRevision) {
+      throw new DomainError(
+        "Only a notification under revision can be resubmitted",
+      );
+    }
+    this.sentAt = now;
+    this.status = NotificationStatus.Sent;
+  }
+
+  register(): void {
+    if (this.status !== NotificationStatus.UnderReview) {
+      throw new DomainError(
+        "Only a notification under review can be registered",
+      );
+    }
+    this.status = NotificationStatus.Registered;
+  }
+
+  reject(reason: string): void {
+    if (this.status !== NotificationStatus.UnderReview) {
+      throw new DomainError("Only a notification under review can be rejected");
+    }
+    if (reason.length === 0) {
+      throw new DomainError("Rejection reason is required");
+    }
+    this.status = NotificationStatus.Rejected;
+  }
+}

@@ -1,10 +1,14 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { ConfigService } from "@nestjs/config";
+import { type Environment } from "./config/configuration.js";
 import { AppModule } from "./app.module.js";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  await app.listen(Number(process.env.PORT ?? 3000));
+  app.setGlobalPrefix("api");
+  const config = app.get(ConfigService<Environment, true>);
+  await app.listen(config.get("port"));
 }
 
 void bootstrap();
