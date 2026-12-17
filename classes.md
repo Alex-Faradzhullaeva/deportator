@@ -36,6 +36,7 @@ classDiagram
         +bool phoneConfirmed
     }
     class PhoneConfirmation {
+        +int userId
         +string code
         +datetime expiresAt
         +datetime confirmedAt
@@ -73,10 +74,12 @@ classDiagram
         +date deadlineDate
         +NotificationStatus status
         +datetime sentAt
+        +update(form)
+        +setDeadline(rule, deadlineDate)
         +submit(now)
         +startReview()
         +returnForRevision()
-        +resubmit()
+        +resubmit(now)
         +register()
         +reject(reason)
     }
@@ -112,10 +115,14 @@ classDiagram
     class NotificationController {
         +submit(ownerId, notificationId, form, files)
         +get(ownerId, notificationId) Notification
+        +list(ownerId) List~Notification~
+        +history(ownerId, notificationId) List~StatusHistoryEntry~
     }
     class NotificationService {
         +submit(ownerId, notificationId, form, files)
         +get(ownerId, notificationId) Notification
+        +list(ownerId) List~Notification~
+        +history(ownerId, notificationId) List~StatusHistoryEntry~
     }
     class RegistrationDocumentController {
         +get(ownerId, notificationId) RegistrationDocument
@@ -124,13 +131,15 @@ classDiagram
         +get(ownerId, notificationId) RegistrationDocument
     }
     class OfficerService {
-        +open(notificationId, officerId)
+        +queue() List~Notification~
+        +open(notificationId, officerId) Notification, List~Attachment~
         +sendForRevision(notificationId, officerId, comment)
         +reject(notificationId, officerId, reason)
         +approve(notificationId, officerId, documentFile)
     }
     class OfficerController {
-        +open(notificationId, officerId)
+        +queue() List~Notification~
+        +open(notificationId, officerId) Notification, List~Attachment~
         +sendForRevision(notificationId, officerId, comment)
         +reject(notificationId, officerId, reason)
         +approve(notificationId, officerId, documentFile)
@@ -157,7 +166,7 @@ classDiagram
     }
     class PhoneConfirmationRepository {
         +save(confirmation)
-        +latest(phone) PhoneConfirmation
+        +latest(userId) PhoneConfirmation
     }
     class DeadlineRuleRepository {
         +findMatching(citizenship, category, wasRegistered, placeChanged) List~DeadlineRule~
@@ -165,16 +174,18 @@ classDiagram
     class NotificationRepository {
         +save(notification) notificationId
         +findById(notificationId) Notification
-        +addAttachment(notificationId, docType, fileKey)
+        +addAttachment(notificationId, docType, fileKey, revisionRequestId)
         +addRevisionRequest(notificationId, request)
+        +findAttachments(notificationId) List~Attachment~
         +findOpenRevisionRequest(notificationId) RevisionRequest
         +saveRevisionRequest(request)
         +setRegistrationDocument(notificationId, document)
         +findRegistrationDocument(notificationId) RegistrationDocument
         +findByOwner(ownerId) List~Notification~
+        +findByStatus(statuses) List~Notification~
     }
     class StatusHistoryRepository {
-        +add(notificationId, status, userId)
+        +add(notificationId, status, userId, comment)
         +forNotification(notificationId) List~StatusHistoryEntry~
     }
 
@@ -219,3 +230,7 @@ classDiagram
 - Ответственность размазана по слоям: **NotificationController** принимает запрос и проверяет роль, **NotificationService** ведёт подачу (та же логика, что на диаграмме последовательностей: сначала черновик, файлы в S3 через **FileStorage**, и только потом статус "отправлено" и запись в истории), **OfficerService** ведёт рассмотрение — открытие, доработка с запросом, отказ или загрузка документа о постановке, **AuthService** делает регистрацию и вход по телефону с SMS-кодом.
 - **DeadlineCalculator** не дублирует правила: он берёт у **DeadlineRuleRepository** подходящие правила, выбирает с наибольшим priority и считает срок от даты, которую подсказало само правило (въезд или прибытие).
 - Репозитории - только доступ к данным: та же сигнатура, что на диаграмме последовательностей (save, addAttachment, add, findMatching), плюс поиск черновика по id и история по уведомлению.
+- Свои услуги собственник смотрит через **NotificationController**: list(ownerId) отдаёт все его уведомления (через findByOwner), а history(ownerId, notificationId) - историю статусов одного уведомления (через forNotification). В обоих случаях сервис проверяет, что уведомление принадлежит этому собственнику.
+- Сотрудник берёт уведомления через **OfficerController**.queue (очередь общая для всех сотрудников): OfficerService выбирает их через findByStatus по статусам "отправлено" и "на рассмотрении", дальше сотрудник открывает нужное (open). Если уведомление было в статусе "отправлено", open вызывает у него startReview(), оно переходит в "на рассмотрении", и это пишется в историю через StatusHistoryRepository.add. Сотрудник получает данные уведомления и список вложений через findAttachments, а сами файлы скачивает из S3 через FileStorage.download(fileKey), после этого выносит решение. OfficerController, как и NotificationController, сначала проверяет роль, только с ролью officer запрос идёт дальше.
+- В **StatusHistoryRepository.add** передаётся comment. Когда сотрудник отказывает или отправляет на доработку, OfficerService пишет туда причину отказа или комментарий доработки, и они попадают в StatusHistoryEntry.comment, где их видит собственник в истории. Для остальных статусов comment пустой.
+- Файлы, досланные по запросу на доработку, сохраняются через addAttachment с revisionRequestId открытого запроса, при первой подаче он пустой.
