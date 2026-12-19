@@ -15,10 +15,15 @@ export interface StorageEnvironment {
   bucket: string;
 }
 
+export interface AuthEnvironment {
+  jwtSecret: string;
+}
+
 export interface Environment {
   port: number;
   database: DatabaseEnvironment;
   storage: StorageEnvironment;
+  auth: AuthEnvironment;
 }
 
 export const configuration = (): Environment => ({
@@ -35,5 +40,8 @@ export const configuration = (): Environment => ({
     accessKey: process.env.S3_ACCESS_KEY ?? "minioadmin",
     secretKey: process.env.S3_SECRET_KEY ?? "minioadmin",
     bucket: process.env.S3_BUCKET ?? "portal-documents",
+  },
+  auth: {
+    jwtSecret: process.env.JWT_SECRET ?? "portal-dev-secret",
   },
 });

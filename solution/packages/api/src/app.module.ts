@@ -3,11 +3,13 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { configuration, type Environment } from "./config/configuration.js";
 import { envFilePath } from "./config/env.js";
+import { AuthModule } from "./auth/auth.module.js";
 import { SnakeNamingStrategy } from "./database/snake-naming-strategy.js";
 import { AppController } from "./app.controller.js";
 
 @Module({
   imports: [
+    AuthModule,
     ConfigModule.forRoot({
       isGlobal: true,
       ...(envFilePath ? { envFilePath } : {}),
