@@ -1,0 +1,241 @@
+import { Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
+import { NotificationStatus } from "../common/enums.js";
+import { Country } from "../database/entities/country.entity.js";
+import { Notification } from "../database/entities/notification.entity.js";
+import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
+import { DeadlineCalculator } from "./deadline-calculator.service.js";
+import { FileStorage } from "./file-storage.js";
+import { NotificationRepository } from "./notification.repository.js";
+import { StatusHistoryRepository } from "./status-history.repository.js";
+
+export interface NotificationView {
+  id: number;
+  status: NotificationStatus;
+  foreignerLastName: string;
+  foreignerFirstName: string;
+  foreignerBirthDate: string;
+  citizenship: string;
+  citizenshipName: string;
+  category: string;
+  wasRegistered: boolean;
+  placeChanged: boolean;
+  propertyAddress: string;
+  entryDate: string;
+  arrivalDate: string;
+  deadlineDate: string | null;
+  deadlineDays: number | null;
+  sentAt: Date | null;
+  overdue: boolean;
+  attachments?: Array<{ id: number; docType: string; uploadedAt: Date }>;
+}
+
+@Injectable()
+export class NotificationService {
+  constructor(
+    private readonly notifications: NotificationRepository,
+    private readonly history: StatusHistoryRepository,
+    private readonly calculator: DeadlineCalculator,
+    private readonly storage: FileStorage,
+  ) {}
+
+  async submit(
+    ownerId: number,
+    dto: SubmitNotificationDto,
+    files: Express.Multer.File[],
+  ): Promise<{
+    notificationId: number;
+    status: NotificationStatus;
+    deadlineDate: string | null;
+    overdue: boolean;
+  }> {
+    const docTypes = this.parseDocTypes(dto.docTypes, files.length);
+    if (files.length === 0) {
+      throw new BadRequestException("Copies of documents are required");
+    }
+
+    let notification: Notification;
+    if (dto.notificationId !== undefined) {
+      const found = await this.notifications.findById(dto.notificationId);
+      if (
+        !found ||
+        (found.status !== NotificationStatus.Draft &&
+          found.status !== NotificationStatus.UnderRevision)
+      ) {
+        throw new NotFoundException(
+          "Notification not found or has already been submitted",
+        );
+      }
+      if (found.owner.id !== ownerId) {
+        throw new ForbiddenException("No access to this notification");
+      }
+      notification = found;
+    } else {
+      notification = new Notification();
+      notification.status = NotificationStatus.Draft;
+      notification.sentAt = null;
+      notification.deadlineDate = null;
+      notification.rule = null;
+    }
+
+    notification.owner = { id: ownerId } as Notification["owner"];
+    notification.foreignerLastName = dto.foreignerLastName;
+    notification.foreignerFirstName = dto.foreignerFirstName;
+    notification.foreignerBirthDate = dto.foreignerBirthDate;
+    notification.citizenship = { isoCode: dto.citizenship } as Country;
+    notification.category = dto.category;
+    notification.wasRegistered = dto.wasRegistered;
+    notification.placeChanged = dto.placeChanged;
+    notification.propertyAddress = dto.propertyAddress;
+    notification.entryDate = dto.entryDate;
+    notification.arrivalDate = dto.arrivalDate;
+
+    let saved = await this.notifications.save(notification);
+
+    const { rule, deadlineDate } = await this.calculator.calculate(
+      dto.citizenship,
+      dto.category,
+      dto.wasRegistered,
+      dto.placeChanged,
+      dto.entryDate,
+      dto.arrivalDate,
+    );
+    saved.rule = rule;
+    saved.deadlineDate = deadlineDate;
+    saved = await this.notifications.save(saved);
+
+    for (const [index, file] of files.entries()) {
+      try {
+        const fileKey = await this.storage.upload(file);
+        await this.notifications.addAttachment(
+          saved.id,
+          docTypes[index] ?? "document",
+          fileKey,
+        );
+      } catch {
+        throw new BadRequestException({
+          message: "File upload failed, the notification remains a draft",
+          notificationId: saved.id,
+        });
+      }
+    }
+
+    const now = new Date();
+    if (notification.status === NotificationStatus.Draft) {
+      notification.submit(now);
+    } else {
+      notification.resubmit(now);
+      const request = await this.notifications.openRevisionRequest(saved.id);
+      if (request) {
+        request.resolve();
+        await this.notifications.saveRevisionRequest(request);
+      }
+    }
+    await this.notifications.save(saved);
+    await this.history.add(saved.id, saved.status, ownerId);
+
+    return {
+      notificationId: saved.id,
+      status: saved.status,
+      deadlineDate: saved.deadlineDate,
+      overdue: this.isOverdue(saved),
+    };
+  }
+
+  async get(
+    ownerId: number,
+    notificationId: number,
+  ): Promise<NotificationView> {
+    const notification = await this.loadOwned(ownerId, notificationId);
+    const attachments =
+      await this.notifications.listAttachments(notificationId);
+    return {
+      ...this.toView(notification),
+      attachments: attachments.map((attachment) => ({
+        id: attachment.id,
+        docType: attachment.docType,
+        uploadedAt: attachment.uploadedAt,
+      })),
+    };
+  }
+
+  async list(ownerId: number): Promise<NotificationView[]> {
+    const notifications = await this.notifications.findByOwner(ownerId);
+    return notifications.map((notification) => this.toView(notification));
+  }
+
+  async getHistory(ownerId: number, notificationId: number) {
+    const notification = await this.loadOwned(ownerId, notificationId);
+    const entries = await this.history.forNotification(notification.id);
+    return entries.map((entry) => ({
+      status: entry.status,
+      changedAt: entry.changedAt,
+      comment: entry.comment,
+    }));
+  }
+
+  private async loadOwned(
+    ownerId: number,
+    notificationId: number,
+  ): Promise<Notification> {
+    const notification = await this.notifications.findById(notificationId);
+    if (!notification) {
+      throw new NotFoundException("Notification not found");
+    }
+    if (notification.owner.id !== ownerId) {
+      throw new ForbiddenException("No access to this notification");
+    }
+    return notification;
+  }
+
+  private toView(notification: Notification): NotificationView {
+    return {
+      id: notification.id,
+      status: notification.status,
+      foreignerLastName: notification.foreignerLastName,
+      foreignerFirstName: notification.foreignerFirstName,
+      foreignerBirthDate: notification.foreignerBirthDate,
+      citizenship: notification.citizenship.isoCode,
+      citizenshipName: notification.citizenship.name,
+      category: notification.category,
+      wasRegistered: notification.wasRegistered,
+      placeChanged: notification.placeChanged,
+      propertyAddress: notification.propertyAddress,
+      entryDate: notification.entryDate,
+      arrivalDate: notification.arrivalDate,
+      deadlineDate: notification.deadlineDate,
+      deadlineDays: notification.rule?.deadlineDays ?? null,
+      sentAt: notification.sentAt,
+      overdue: this.isOverdue(notification),
+    };
+  }
+
+  private isOverdue(notification: Notification): boolean {
+    if (notification.deadlineDate === null || notification.sentAt === null) {
+      return false;
+    }
+    const sentDate = notification.sentAt.toISOString().slice(0, 10);
+    return notification.deadlineDate < sentDate;
+  }
+
+  private parseDocTypes(docTypes: string, fileCount: number): string[] {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(docTypes);
+    } catch {
+      throw new BadRequestException("docTypes must be a JSON array of strings");
+    }
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length !== fileCount ||
+      parsed.some((item) => typeof item !== "string" || item.length === 0)
+    ) {
+      throw new BadRequestException("docTypes must match the number of files");
+    }
+    return parsed as string[];
+  }
+}

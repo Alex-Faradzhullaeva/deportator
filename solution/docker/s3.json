@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "identities": [
+    {
+      "name": "portal",
+      "credentials": [
+        {
+          "accessKey": "minioadmin",
+          "secretKey": "minioadmin"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tag"]
+    }
+  ]
+}

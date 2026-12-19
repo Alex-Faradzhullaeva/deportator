@@ -16,6 +16,7 @@
     "db:create-officer": "tsx src/database/create-officer.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@nestjs/common": "^11.1.6",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.1.6",
@@ -25,6 +26,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
+    "multer": "^2.5.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -35,6 +37,7 @@
     "@swc/cli": "^0.7.8",
     "@swc/core": "^1.13.3",
     "@types/express": "^5.0.3",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "typescript": "^6.0.3"
