@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
+    "storybook": "turbo run storybook",
     "lint": "eslint . && prettier --check .",
     "pretty": "prettier --write ."
   },

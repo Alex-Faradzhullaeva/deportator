@@ -10,6 +10,7 @@ export default defineConfig([
       "**/node_modules/**",
       "**/dist/**",
       "**/.turbo/**",
+      "**/storybook-static/**",
       "pnpm-lock.yaml",
     ],
     extends: [

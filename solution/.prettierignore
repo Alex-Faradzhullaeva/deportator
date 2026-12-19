@@ -3,3 +3,4 @@ dist/
 .turbo/
 .env
 pnpm-lock.yaml
+storybook-static/
