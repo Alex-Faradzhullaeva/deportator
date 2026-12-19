@@ -5,6 +5,7 @@ import { configuration, type Environment } from "./config/configuration.js";
 import { envFilePath } from "./config/env.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { NotificationModule } from "./notification/notification.module.js";
+import { OfficerModule } from "./officer/officer.module.js";
 import { SnakeNamingStrategy } from "./database/snake-naming-strategy.js";
 import { AppController } from "./app.controller.js";
 
@@ -12,6 +13,7 @@ import { AppController } from "./app.controller.js";
   imports: [
     AuthModule,
     NotificationModule,
+    OfficerModule,
     ConfigModule.forRoot({
       isGlobal: true,
       ...(envFilePath ? { envFilePath } : {}),

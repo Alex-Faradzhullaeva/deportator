@@ -5,11 +5,13 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileFieldsInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
 import { UserRole } from "../common/enums.js";
 import { type AuthUser } from "../auth/auth-user.js";
 import { CurrentUser } from "../auth/current-user.decorator.js";
@@ -54,5 +56,20 @@ export class NotificationController {
     @Param("id", ParseIntPipe) id: number,
   ) {
     return this.notificationService.getHistory(user.id, id);
+  }
+
+  @Get(":id/document")
+  async getDocument(
+    @CurrentUser() user: AuthUser,
+    @Param("id", ParseIntPipe) id: number,
+    @Res() res: Response,
+  ) {
+    const document = await this.notificationService.getDocument(user.id, id);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${document.fileName}"`,
+    );
+    res.send(document.content);
   }
 }

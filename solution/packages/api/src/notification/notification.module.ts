@@ -5,6 +5,7 @@ import { Attachment } from "../database/entities/attachment.entity.js";
 import { Country } from "../database/entities/country.entity.js";
 import { DeadlineRule } from "../database/entities/deadline-rule.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
+import { RegistrationDocument } from "../database/entities/registration-document.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
 import { StatusHistoryEntry } from "../database/entities/status-history.entity.js";
 import { DeadlineCalculator } from "./deadline-calculator.service.js";
@@ -25,6 +26,7 @@ import { StatusHistoryRepository } from "./status-history.repository.js";
       StatusHistoryEntry,
       DeadlineRule,
       Country,
+      RegistrationDocument,
     ]),
   ],
   controllers: [NotificationController],

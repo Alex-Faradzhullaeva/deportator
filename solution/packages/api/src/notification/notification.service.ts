@@ -10,6 +10,7 @@ import { Notification } from "../database/entities/notification.entity.js";
 import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
 import { DeadlineCalculator } from "./deadline-calculator.service.js";
 import { FileStorage } from "./file-storage.js";
+import { isOverdue } from "./overdue.js";
 import { NotificationRepository } from "./notification.repository.js";
 import { StatusHistoryRepository } from "./status-history.repository.js";
 
@@ -142,7 +143,7 @@ export class NotificationService {
       notificationId: saved.id,
       status: saved.status,
       deadlineDate: saved.deadlineDate,
-      overdue: this.isOverdue(saved),
+      overdue: isOverdue(saved),
     };
   }
 
@@ -178,6 +179,21 @@ export class NotificationService {
     }));
   }
 
+  async getDocument(
+    ownerId: number,
+    notificationId: number,
+  ): Promise<{ content: Buffer; fileName: string }> {
+    const notification = await this.loadOwned(ownerId, notificationId);
+    const document = await this.notifications.findRegistrationDocument(
+      notification.id,
+    );
+    if (!document) {
+      throw new NotFoundException("Registration document is not issued yet");
+    }
+    const content = await this.storage.download(document.fileKey);
+    return { content, fileName: `registration-document-${document.issueDate}` };
+  }
+
   private async loadOwned(
     ownerId: number,
     notificationId: number,
@@ -210,16 +226,8 @@ export class NotificationService {
       deadlineDate: notification.deadlineDate,
       deadlineDays: notification.rule?.deadlineDays ?? null,
       sentAt: notification.sentAt,
-      overdue: this.isOverdue(notification),
+      overdue: isOverdue(notification),
     };
-  }
-
-  private isOverdue(notification: Notification): boolean {
-    if (notification.deadlineDate === null || notification.sentAt === null) {
-      return false;
-    }
-    const sentDate = notification.sentAt.toISOString().slice(0, 10);
-    return notification.deadlineDate < sentDate;
   }
 
   private parseDocTypes(docTypes: string, fileCount: number): string[] {

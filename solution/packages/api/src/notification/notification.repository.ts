@@ -4,6 +4,7 @@ import { IsNull, Repository } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { Attachment } from "../database/entities/attachment.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
+import { RegistrationDocument } from "../database/entities/registration-document.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
 
 @Injectable()
@@ -15,6 +16,8 @@ export class NotificationRepository {
     private readonly attachments: Repository<Attachment>,
     @InjectRepository(RevisionRequest)
     private readonly revisionRequests: Repository<RevisionRequest>,
+    @InjectRepository(RegistrationDocument)
+    private readonly registrationDocuments: Repository<RegistrationDocument>,
   ) {}
 
   save(notification: Notification): Promise<Notification> {
@@ -53,6 +56,27 @@ export class NotificationRepository {
     return this.attachments.find({
       where: { notification: { id: notificationId } },
     });
+  }
+
+  findAttachment(
+    notificationId: number,
+    attachmentId: number,
+  ): Promise<Attachment | null> {
+    return this.attachments.findOne({
+      where: { id: attachmentId, notification: { id: notificationId } },
+    });
+  }
+
+  findRegistrationDocument(
+    notificationId: number,
+  ): Promise<RegistrationDocument | null> {
+    return this.registrationDocuments.findOne({
+      where: { notification: { id: notificationId } },
+    });
+  }
+
+  async setRegistrationDocument(document: RegistrationDocument): Promise<void> {
+    await this.registrationDocuments.insert(document);
   }
 
   async addRevisionRequest(request: RevisionRequest): Promise<void> {
