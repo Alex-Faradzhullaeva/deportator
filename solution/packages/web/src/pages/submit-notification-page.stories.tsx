@@ -102,6 +102,7 @@ export const Step1: Story = {
           birthDate: "1990-04-12",
           citizenship: "BY",
           category: "regular",
+          familyMember: false,
           wasRegistered: true,
           placeChanged: true,
         }}

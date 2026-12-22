@@ -26,6 +26,8 @@ import type {
 import { clearSession, getSession, headerUser } from "@/lib/auth";
 import { docTypeLabel, formatDate, regionName } from "@/lib/format";
 import {
+  apiCategory,
+  categoryLabel,
   emptyNotificationForm,
   type NotificationFormData,
 } from "@/lib/notification-form";
@@ -93,7 +95,8 @@ export function SubmitNotificationPage({
       firstName: view.foreignerFirstName,
       birthDate: view.foreignerBirthDate,
       citizenship: view.citizenship,
-      category: view.category,
+      category: view.category.replace(/_family$/, ""),
+      familyMember: view.category.endsWith("_family"),
       wasRegistered: view.wasRegistered,
       placeChanged: view.placeChanged,
       address: view.propertyAddress,
@@ -152,7 +155,7 @@ export function SubmitNotificationPage({
         {
           body: {
             citizenship: form.citizenship,
-            category: form.category,
+            category: apiCategory(form),
             wasRegistered: form.wasRegistered,
             placeChanged: form.placeChanged,
             entryDate: form.entryDate,
@@ -189,7 +192,7 @@ export function SubmitNotificationPage({
       formData.append("foreignerFirstName", form.firstName);
       formData.append("foreignerBirthDate", form.birthDate);
       formData.append("citizenship", form.citizenship);
-      formData.append("category", form.category);
+      formData.append("category", apiCategory(form));
       formData.append("wasRegistered", String(form.wasRegistered));
       formData.append("placeChanged", String(form.placeChanged));
       formData.append("propertyAddress", form.address);
@@ -293,12 +296,7 @@ export function SubmitNotificationPage({
                 { label: "Гражданство", value: regionName(form.citizenship) },
                 {
                   label: "Категория",
-                  value:
-                    form.category === "hqs"
-                      ? "ВКС"
-                      : form.category === "settler"
-                        ? "Переселенец"
-                        : "Общий случай",
+                  value: categoryLabel(apiCategory(form)),
                 },
                 { label: "Дата въезда", value: formatDate(form.entryDate) },
                 {

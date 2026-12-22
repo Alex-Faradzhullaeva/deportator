@@ -14,6 +14,7 @@ export type ForeignerValues = Pick<
   | "birthDate"
   | "citizenship"
   | "category"
+  | "familyMember"
   | "wasRegistered"
   | "placeChanged"
 >;
@@ -32,12 +33,13 @@ const categoryOptions = [
     value: "hqs",
     title: "ВКС",
     description:
-      "Высококвалифицированный специалист: сроки постановки на учёт больше.",
+      "Иностранец — высококвалифицированный специалист или член его семьи.",
   },
   {
     value: "settler",
     title: "Переселенец",
-    description: "Для прибывающих на постоянное место жительства.",
+    description:
+      "Иностранец — участник Госпрограммы переселения соотечественников или член его семьи.",
   },
 ];
 
@@ -99,11 +101,28 @@ export function ForeignerStepForm({
         <RadioCards
           name="category"
           value={value.category}
-          onChange={(category) => onChange({ category })}
+          onChange={(category) =>
+            onChange({
+              category,
+              ...(category === "regular" ? { familyMember: false } : {}),
+            })
+          }
           options={categoryOptions}
         />
       </Field>
       <div className="flex flex-col gap-3">
+        {value.category !== "regular" && (
+          <Checkbox
+            checked={value.familyMember}
+            onChange={(familyMember) => onChange({ familyMember })}
+            label={
+              value.category === "hqs"
+                ? "Иностранец — член семьи ВКС"
+                : "Иностранец — член семьи участника Госпрограммы"
+            }
+            description="Срок для члена семьи считается так же, как для самого ВКС или участника Госпрограммы."
+          />
+        )}
         <Checkbox
           checked={value.wasRegistered}
           onChange={(wasRegistered) => onChange({ wasRegistered })}
@@ -114,7 +133,7 @@ export function ForeignerStepForm({
           checked={value.placeChanged}
           onChange={(placeChanged) => onChange({ placeChanged })}
           label="Иностранец меняет место пребывания"
-          description="Срок постановки на учёт будет считаться со дня вселения в новое помещение."
+          description="Для некоторых случаев срок считается со дня вселения в новое помещение, а не со дня въезда — это зависит от гражданства и прошлой регистрации."
         />
       </div>
       <div className="flex justify-end">

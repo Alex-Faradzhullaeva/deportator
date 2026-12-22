@@ -19,6 +19,7 @@ import { errorMessage } from "@/lib/errors";
 import type { HistoryEntry, OfficerNotificationView } from "@/lib/api-types";
 import { clearSession, getSession, headerUser } from "@/lib/auth";
 import { docTypeLabel, formatDate, regionName } from "@/lib/format";
+import { categoryLabel } from "@/lib/notification-form";
 
 function statusStepLabel(status: string, repeated = false): string {
   switch (status) {
@@ -194,12 +195,7 @@ export function OfficerNotificationPage({ id }: { id: number }) {
     { label: "Гражданство", value: regionName(data.citizenship) },
     {
       label: "Категория",
-      value:
-        data.category === "hqs"
-          ? "ВКС"
-          : data.category === "settler"
-            ? "Переселенец"
-            : "Общий случай",
+      value: categoryLabel(data.category),
     },
     { label: "Стоял на учёте ранее", value: data.wasRegistered ? "Да" : "Нет" },
     {

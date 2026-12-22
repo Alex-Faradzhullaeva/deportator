@@ -25,12 +25,29 @@ export const Filled: Story = {
       birthDate: "1990-04-12",
       citizenship: "BY",
       category: "regular",
+      familyMember: false,
       wasRegistered: true,
       placeChanged: true,
     },
     onChange: () => {},
     citizenshipOptions,
     onNext: () => {},
+  },
+};
+
+export const HqsFamily: Story = {
+  args: {
+    ...Filled.args,
+    value: {
+      lastName: "Каримов",
+      firstName: "Азиз",
+      birthDate: "1985-09-03",
+      citizenship: "UZ",
+      category: "hqs",
+      familyMember: true,
+      wasRegistered: false,
+      placeChanged: false,
+    },
   },
 };
 
@@ -43,6 +60,7 @@ export const Invalid: Story = {
       birthDate: "",
       citizenship: "",
       category: "regular",
+      familyMember: false,
       wasRegistered: false,
       placeChanged: false,
     },

@@ -9,7 +9,9 @@ classDiagram
         <<enumeration>>
         REGULAR
         HQS
+        HQS_FAMILY
         SETTLER
+        SETTLER_FAMILY
     }
     class NotificationStatus {
         <<enumeration>>

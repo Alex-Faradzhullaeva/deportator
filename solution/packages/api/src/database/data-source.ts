@@ -12,4 +12,5 @@ export const dataSource = new DataSource({
   namingStrategy: new SnakeNamingStrategy(),
   entities: ["src/database/entities/*.ts"],
   migrations: ["src/database/migrations/*.ts"],
+  migrationsTransactionMode: "each",
 });

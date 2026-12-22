@@ -1,3 +1,5 @@
+import { queryClient } from "./query-client";
+
 const STORAGE_KEY = "skufuslugi-session";
 
 export type SessionRole = "owner" | "officer";
@@ -40,6 +42,7 @@ export function setSession(session: Session): void {
 export function clearSession(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    queryClient.clear();
   } catch {
     return;
   }

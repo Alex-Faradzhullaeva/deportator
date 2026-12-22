@@ -19,6 +19,7 @@ import { api, downloadFile } from "@/lib/api";
 import type { HistoryEntry, NotificationView } from "@/lib/api-types";
 import { clearSession, getSession, headerUser } from "@/lib/auth";
 import { docTypeLabel, formatDate, regionName } from "@/lib/format";
+import { categoryLabel } from "@/lib/notification-form";
 import { errorMessage } from "@/lib/errors";
 
 function statusStepLabel(status: string, repeated: boolean): string {
@@ -127,12 +128,7 @@ export function NotificationDetailPage({ id }: { id: number }) {
     { label: "Гражданство", value: regionName(data.citizenship) },
     {
       label: "Категория",
-      value:
-        data.category === "hqs"
-          ? "ВКС"
-          : data.category === "settler"
-            ? "Переселенец"
-            : "Общий случай",
+      value: categoryLabel(data.category),
     },
     { label: "Стоял на учёте ранее", value: data.wasRegistered ? "Да" : "Нет" },
     {

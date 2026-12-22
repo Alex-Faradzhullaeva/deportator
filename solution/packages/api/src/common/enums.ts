@@ -6,7 +6,9 @@ export enum UserRole {
 export enum ForeignerCategory {
   Regular = "regular",
   Hqs = "hqs",
+  HqsFamily = "hqs_family",
   Settler = "settler",
+  SettlerFamily = "settler_family",
 }
 
 export enum NotificationStatus {
