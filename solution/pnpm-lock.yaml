@@ -181,9 +181,6 @@ importers:
       prettier:
         specifier: ^3.9.10
         version: 3.10.3
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.16
       turbo:
         specifier: ^2.5.8
         version: 2.11.15
@@ -263,6 +260,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.16
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

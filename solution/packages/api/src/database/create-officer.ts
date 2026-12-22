@@ -3,7 +3,8 @@ import { User } from "./entities/user.entity.js";
 import { UserRole } from "../common/enums.js";
 
 async function main(): Promise<void> {
-  const [phone, lastName, firstName, middleName] = process.argv.slice(2);
+  const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  const [phone, lastName, firstName, middleName] = args;
   if (!phone || !lastName || !firstName) {
     console.error(
       "Usage: pnpm db:create-officer <phone> <lastName> <firstName> [middleName]",

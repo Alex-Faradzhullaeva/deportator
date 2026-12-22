@@ -1,0 +1,25 @@
+import { Transform } from "class-transformer";
+import { IsBoolean, IsIn, Matches } from "class-validator";
+import { ForeignerCategory } from "../../common/enums.js";
+
+export class DeadlinePreviewDto {
+  @Matches(/^[A-Z]{2}$/)
+  citizenship!: string;
+
+  @IsIn(Object.values(ForeignerCategory))
+  category!: ForeignerCategory;
+
+  @Transform(({ value }) => value === "true" || value === true)
+  @IsBoolean()
+  wasRegistered!: boolean;
+
+  @Transform(({ value }) => value === "true" || value === true)
+  @IsBoolean()
+  placeChanged!: boolean;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  entryDate!: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  arrivalDate!: string;
+}

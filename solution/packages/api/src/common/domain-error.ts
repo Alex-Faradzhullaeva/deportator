@@ -1,5 +1,8 @@
 export class DomainError extends Error {
-  constructor(message: string) {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
     super(message);
     this.name = "DomainError";
   }

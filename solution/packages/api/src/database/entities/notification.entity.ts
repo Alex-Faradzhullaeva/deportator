@@ -66,7 +66,10 @@ export class Notification {
 
   submit(now: Date): void {
     if (this.status !== NotificationStatus.Draft) {
-      throw new DomainError("Only a draft notification can be submitted");
+      throw new DomainError(
+        "notification_not_draft",
+        "Only a draft notification can be submitted",
+      );
     }
     this.sentAt = now;
     this.status = NotificationStatus.Sent;
@@ -74,7 +77,10 @@ export class Notification {
 
   startReview(): void {
     if (this.status !== NotificationStatus.Sent) {
-      throw new DomainError("Only a sent notification can be taken for review");
+      throw new DomainError(
+        "notification_not_sent",
+        "Only a sent notification can be taken for review",
+      );
     }
     this.status = NotificationStatus.UnderReview;
   }
@@ -82,6 +88,7 @@ export class Notification {
   returnForRevision(): void {
     if (this.status !== NotificationStatus.UnderReview) {
       throw new DomainError(
+        "notification_not_under_review",
         "Only a notification under review can be returned for revision",
       );
     }
@@ -91,6 +98,7 @@ export class Notification {
   resubmit(now: Date): void {
     if (this.status !== NotificationStatus.UnderRevision) {
       throw new DomainError(
+        "notification_not_under_revision",
         "Only a notification under revision can be resubmitted",
       );
     }
@@ -101,6 +109,7 @@ export class Notification {
   register(): void {
     if (this.status !== NotificationStatus.UnderReview) {
       throw new DomainError(
+        "notification_not_under_review",
         "Only a notification under review can be registered",
       );
     }
@@ -109,10 +118,16 @@ export class Notification {
 
   reject(reason: string): void {
     if (this.status !== NotificationStatus.UnderReview) {
-      throw new DomainError("Only a notification under review can be rejected");
+      throw new DomainError(
+        "notification_not_under_review",
+        "Only a notification under review can be rejected",
+      );
     }
     if (reason.length === 0) {
-      throw new DomainError("Rejection reason is required");
+      throw new DomainError(
+        "rejection_reason_required",
+        "Rejection reason is required",
+      );
     }
     this.status = NotificationStatus.Rejected;
   }

@@ -1,9 +1,5 @@
 import { extname } from "node:path";
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { NotificationStatus } from "../common/enums.js";
 import { RegistrationDocument } from "../database/entities/registration-document.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
@@ -12,6 +8,7 @@ import { FileStorage } from "../notification/file-storage.js";
 import { isOverdue } from "../notification/overdue.js";
 import { NotificationRepository } from "../notification/notification.repository.js";
 import { StatusHistoryRepository } from "../notification/status-history.repository.js";
+import { DomainError } from "../common/domain-error.js";
 
 export interface OfficerNotificationView {
   id: number;
@@ -49,7 +46,7 @@ export class OfficerService {
   ) {}
 
   async queue(): Promise<OfficerNotificationView[]> {
-    const notifications = await this.notifications.listOpen();
+    const notifications = await this.notifications.listAll();
     return notifications.map((notification) => this.toView(notification));
   }
 
@@ -109,6 +106,24 @@ export class OfficerService {
     return { notificationId, status: notification.status };
   }
 
+  async getDocument(notificationId: number): Promise<StoredFile> {
+    const notification = await this.load(notificationId);
+    const document = await this.notifications.findRegistrationDocument(
+      notification.id,
+    );
+    if (!document) {
+      throw new DomainError(
+        "document_not_ready",
+        "Registration document is not issued yet",
+      );
+    }
+    const content = await this.storage.download(document.fileKey);
+    return {
+      content,
+      fileName: `registration-document-${document.issueDate}${extname(document.fileKey)}`,
+    };
+  }
+
   async reject(notificationId: number, officerId: number, reason: string) {
     const notification = await this.load(notificationId);
     notification.reject(reason);
@@ -128,7 +143,10 @@ export class OfficerService {
     documentFile: Express.Multer.File | undefined,
   ) {
     if (!documentFile) {
-      throw new BadRequestException("Registration document file is required");
+      throw new DomainError(
+        "document_file_required",
+        "Registration document file is required",
+      );
     }
     const notification = await this.load(notificationId);
     notification.register();

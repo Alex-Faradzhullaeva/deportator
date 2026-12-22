@@ -17,6 +17,10 @@ export const Outline: Story = {
   args: { variant: "outline", children: "QR-код" },
 };
 
+export const Soft: Story = {
+  args: { variant: "soft", size: "sm", children: "Войти" },
+};
+
 export const Link: Story = {
   args: { variant: "link", children: "Восстановить" },
 };

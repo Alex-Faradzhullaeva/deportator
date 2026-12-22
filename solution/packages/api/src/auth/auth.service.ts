@@ -1,9 +1,6 @@
 import {
-  BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -15,6 +12,7 @@ import { UserRepository } from "./user.repository.js";
 import { User } from "../database/entities/user.entity.js";
 import { PhoneConfirmation } from "../database/entities/phone-confirmation.entity.js";
 import { UserRole } from "../common/enums.js";
+import { DomainError } from "../common/domain-error.js";
 
 const CONFIRMATION_CODE = "123456";
 const CONFIRMATION_TTL_MS = 5 * 60 * 1000;
@@ -31,7 +29,10 @@ export class AuthService {
   async startRegistration(dto: RegisterDto): Promise<{ status: string }> {
     const existing = await this.users.findByPhone(dto.phone);
     if (existing?.phoneConfirmed) {
-      throw new ConflictException("Phone is already registered");
+      throw new DomainError(
+        "phone_already_registered",
+        "Phone is already registered",
+      );
     }
     let user = existing;
     if (user) {
@@ -57,7 +58,7 @@ export class AuthService {
   async confirmPhone(phone: string, code: string): Promise<{ status: string }> {
     const user = await this.users.findByPhone(phone);
     if (!user) {
-      throw new NotFoundException("User is not registered");
+      throw new DomainError("user_not_registered", "User is not registered");
     }
     await this.checkConfirmation(phone, code);
     user.phoneConfirmed = true;
@@ -68,7 +69,7 @@ export class AuthService {
   async requestLoginCode(phone: string): Promise<{ status: string }> {
     const user = await this.users.findByPhone(phone);
     if (!user) {
-      throw new NotFoundException("User is not registered");
+      throw new DomainError("user_not_registered", "User is not registered");
     }
     if (!user.phoneConfirmed) {
       throw new ForbiddenException("Phone is not confirmed");
@@ -83,7 +84,7 @@ export class AuthService {
   ): Promise<{ accessToken: string; user: AuthProfile }> {
     const user = await this.users.findByPhone(phone);
     if (!user) {
-      throw new NotFoundException("User is not registered");
+      throw new DomainError("user_not_registered", "User is not registered");
     }
     if (!user.phoneConfirmed) {
       throw new ForbiddenException("Phone is not confirmed");
@@ -122,7 +123,10 @@ export class AuthService {
   private async checkConfirmation(phone: string, code: string): Promise<void> {
     const confirmation = await this.confirmations.latest(phone);
     if (!confirmation || !confirmation.verify(code, new Date())) {
-      throw new BadRequestException("Invalid or expired confirmation code");
+      throw new DomainError(
+        "invalid_confirmation_code",
+        "Invalid or expired confirmation code",
+      );
     }
     confirmation.confirmedAt = new Date();
     await this.confirmations.save(confirmation);

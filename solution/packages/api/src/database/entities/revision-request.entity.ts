@@ -33,7 +33,10 @@ export class RevisionRequest {
 
   resolve(): void {
     if (this.resolvedAt !== null) {
-      throw new DomainError("Revision request is already resolved");
+      throw new DomainError(
+        "revision_already_resolved",
+        "Revision request is already resolved",
+      );
     }
     this.resolvedAt = new Date();
   }

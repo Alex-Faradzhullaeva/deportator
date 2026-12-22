@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { ForeignerCategory } from "../common/enums.js";
 import { DeadlineRule } from "../database/entities/deadline-rule.entity.js";
 import { DeadlineRuleRepository } from "./deadline-rule.repository.js";
+import { DomainError } from "../common/domain-error.js";
 
 export interface DeadlineCalculation {
   rule: DeadlineRule;
@@ -27,7 +28,10 @@ export class DeadlineCalculator {
       placeChanged,
     );
     if (matching.length === 0) {
-      throw new NotFoundException("No deadline rule matches the given data");
+      throw new DomainError(
+        "no_deadline_rule",
+        "No deadline rule matches the given data",
+      );
     }
     const rule = matching.reduce((best, current) =>
       current.priority > best.priority ? current : best,

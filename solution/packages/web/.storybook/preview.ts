@@ -5,12 +5,12 @@ const preview: Preview = {
   parameters: {
     layout: "centered",
     backgrounds: {
+      default: "card",
       options: {
-        portal: { value: "#edf1fa" },
         card: { value: "#ffffff" },
+        portal: { value: "#edf1fa" },
       },
     },
-    defaultBackground: "portal",
   },
 };
 

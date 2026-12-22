@@ -18,6 +18,7 @@ import { CurrentUser } from "../auth/current-user.decorator.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { RolesGuard, Roles } from "../auth/roles.guard.js";
 import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
+import { DeadlinePreviewDto } from "./dto/deadline-preview.dto.js";
 import { NotificationService } from "./notification.service.js";
 
 @Controller("notifications")
@@ -25,6 +26,11 @@ import { NotificationService } from "./notification.service.js";
 @Roles(UserRole.Owner)
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
+
+  @Post("deadline-preview")
+  deadlinePreview(@Body() dto: DeadlinePreviewDto) {
+    return this.notificationService.deadlinePreview(dto);
+  }
 
   @Post()
   @UseInterceptors(

@@ -7,9 +7,19 @@
   --color-primary: #0d4cd3;
   --color-primary-dark: #0a3bb0;
   --color-primary-soft: #e9effd;
+  --color-primary-soft-hover: #d9e4fc;
   --color-background: #edf1fa;
   --color-foreground: #17233b;
   --color-muted-foreground: #64748b;
+  --color-field: #eef1f8;
+  --color-field-hover: #e5eaf4;
+  --color-danger: #d62e3e;
+  --color-danger-soft: #fdeeee;
+  --color-success: #178247;
+  --color-success-soft: #e2f5ea;
+  --color-warning: #a86200;
+  --color-warning-soft: #fdf0dc;
+  --color-neutral-soft: #e9edf5;
   --color-accent: #e21e45;
 }
 
@@ -19,4 +29,8 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.5;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
 }

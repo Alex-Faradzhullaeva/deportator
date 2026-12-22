@@ -1,18 +1,21 @@
+import { extname } from "node:path";
 import { Injectable } from "@nestjs/common";
 import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
-import { NotificationStatus } from "../common/enums.js";
+import { NotificationStatus, DeadlineBase } from "../common/enums.js";
 import { Country } from "../database/entities/country.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
 import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
+import { DeadlinePreviewDto } from "./dto/deadline-preview.dto.js";
 import { DeadlineCalculator } from "./deadline-calculator.service.js";
 import { FileStorage } from "./file-storage.js";
 import { isOverdue } from "./overdue.js";
 import { NotificationRepository } from "./notification.repository.js";
 import { StatusHistoryRepository } from "./status-history.repository.js";
+import { DomainError } from "../common/domain-error.js";
 
 export interface NotificationView {
   id: number;
@@ -35,6 +38,12 @@ export interface NotificationView {
   attachments?: Array<{ id: number; docType: string; uploadedAt: Date }>;
 }
 
+export interface DeadlinePreviewView {
+  deadlineDate: string;
+  days: number;
+  base: DeadlineBase;
+}
+
 @Injectable()
 export class NotificationService {
   constructor(
@@ -43,6 +52,18 @@ export class NotificationService {
     private readonly calculator: DeadlineCalculator,
     private readonly storage: FileStorage,
   ) {}
+
+  async deadlinePreview(dto: DeadlinePreviewDto): Promise<DeadlinePreviewView> {
+    const { rule, deadlineDate } = await this.calculator.calculate(
+      dto.citizenship,
+      dto.category,
+      dto.wasRegistered,
+      dto.placeChanged,
+      dto.entryDate,
+      dto.arrivalDate,
+    );
+    return { deadlineDate, days: rule.deadlineDays, base: rule.countFrom };
+  }
 
   async submit(
     ownerId: number,
@@ -56,7 +77,10 @@ export class NotificationService {
   }> {
     const docTypes = this.parseDocTypes(dto.docTypes, files.length);
     if (files.length === 0) {
-      throw new BadRequestException("Copies of documents are required");
+      throw new DomainError(
+        "documents_required",
+        "Copies of documents are required",
+      );
     }
 
     let notification: Notification;
@@ -67,7 +91,8 @@ export class NotificationService {
         (found.status !== NotificationStatus.Draft &&
           found.status !== NotificationStatus.UnderRevision)
       ) {
-        throw new NotFoundException(
+        throw new DomainError(
+          "notification_not_submittable",
           "Notification not found or has already been submitted",
         );
       }
@@ -188,10 +213,16 @@ export class NotificationService {
       notification.id,
     );
     if (!document) {
-      throw new NotFoundException("Registration document is not issued yet");
+      throw new DomainError(
+        "document_not_ready",
+        "Registration document is not issued yet",
+      );
     }
     const content = await this.storage.download(document.fileKey);
-    return { content, fileName: `registration-document-${document.issueDate}` };
+    return {
+      content,
+      fileName: `registration-document-${document.issueDate}${extname(document.fileKey)}`,
+    };
   }
 
   private async loadOwned(
@@ -235,14 +266,20 @@ export class NotificationService {
     try {
       parsed = JSON.parse(docTypes);
     } catch {
-      throw new BadRequestException("docTypes must be a JSON array of strings");
+      throw new DomainError(
+        "invalid_doc_types",
+        "docTypes must be a JSON array of strings",
+      );
     }
     if (
       !Array.isArray(parsed) ||
       parsed.length !== fileCount ||
       parsed.some((item) => typeof item !== "string" || item.length === 0)
     ) {
-      throw new BadRequestException("docTypes must match the number of files");
+      throw new DomainError(
+        "invalid_doc_types",
+        "docTypes must match the number of files",
+      );
     }
     return parsed as string[];
   }

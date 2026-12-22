@@ -1,6 +1,6 @@
 import { InjectRepository } from "@nestjs/typeorm";
 import { Injectable } from "@nestjs/common";
-import { IsNull, Repository } from "typeorm";
+import { IsNull, Not, Repository } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { Attachment } from "../database/entities/attachment.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -94,14 +94,11 @@ export class NotificationRepository {
     await this.revisionRequests.save(request);
   }
 
-  async listOpen(): Promise<Notification[]> {
+  async listAll(): Promise<Notification[]> {
     return this.notifications.find({
-      where: [
-        { status: NotificationStatus.Sent },
-        { status: NotificationStatus.UnderRevision },
-      ],
+      where: { status: Not(NotificationStatus.Draft) },
       relations: { owner: true, citizenship: true, rule: true },
-      order: { id: "ASC" },
+      order: { id: "DESC" },
     });
   }
 }

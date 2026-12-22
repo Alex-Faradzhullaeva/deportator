@@ -9,6 +9,7 @@ import { RegistrationDocument } from "../database/entities/registration-document
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
 import { StatusHistoryEntry } from "../database/entities/status-history.entity.js";
 import { DeadlineCalculator } from "./deadline-calculator.service.js";
+import { CountryController } from "./country.controller.js";
 import { DeadlineRuleRepository } from "./deadline-rule.repository.js";
 import { FileStorage } from "./file-storage.js";
 import { NotificationController } from "./notification.controller.js";
@@ -29,7 +30,7 @@ import { StatusHistoryRepository } from "./status-history.repository.js";
       RegistrationDocument,
     ]),
   ],
-  controllers: [NotificationController],
+  controllers: [NotificationController, CountryController],
   providers: [
     NotificationService,
     DeadlineCalculator,

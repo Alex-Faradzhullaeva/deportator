@@ -37,6 +37,20 @@ export class OfficerController {
     return this.officerService.get(id);
   }
 
+  @Get(":id/document")
+  async getDocument(
+    @Param("id", ParseIntPipe) id: number,
+    @Res() res: Response,
+  ) {
+    const file = await this.officerService.getDocument(id);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${file.fileName}"`,
+    );
+    res.send(file.content);
+  }
+
   @Get(":id/history")
   getHistory(@Param("id", ParseIntPipe) id: number) {
     return this.officerService.getHistory(id);
