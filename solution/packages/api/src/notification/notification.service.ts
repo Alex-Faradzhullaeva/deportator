@@ -8,6 +8,7 @@ import {
 import { NotificationStatus, DeadlineBase } from "../common/enums.js";
 import { Country } from "../database/entities/country.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
+import { RevisionRequest } from "../database/entities/revision-request.entity.js";
 import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
 import { DeadlinePreviewDto } from "./dto/deadline-preview.dto.js";
 import { DeadlineCalculator } from "./deadline-calculator.service.js";
@@ -44,6 +45,8 @@ export interface DeadlinePreviewView {
   base: DeadlineBase;
 }
 
+const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
+
 @Injectable()
 export class NotificationService {
   constructor(
@@ -76,14 +79,9 @@ export class NotificationService {
     overdue: boolean;
   }> {
     const docTypes = this.parseDocTypes(dto.docTypes, files.length);
-    if (files.length === 0) {
-      throw new DomainError(
-        "documents_required",
-        "Copies of documents are required",
-      );
-    }
 
     let notification: Notification;
+    let openRequest: RevisionRequest | null = null;
     if (dto.notificationId !== undefined) {
       const found = await this.notifications.findById(dto.notificationId);
       if (
@@ -100,12 +98,25 @@ export class NotificationService {
         throw new ForbiddenException("No access to this notification");
       }
       notification = found;
+      if (found.status === NotificationStatus.UnderRevision) {
+        openRequest = await this.notifications.openRevisionRequest(found.id);
+      }
     } else {
       notification = new Notification();
       notification.status = NotificationStatus.Draft;
       notification.sentAt = null;
       notification.deadlineDate = null;
       notification.rule = null;
+    }
+
+    if (
+      notification.status === NotificationStatus.Draft &&
+      files.length === 0
+    ) {
+      throw new DomainError(
+        "documents_required",
+        "Copies of documents are required",
+      );
     }
 
     notification.owner = { id: ownerId } as Notification["owner"];
@@ -141,6 +152,7 @@ export class NotificationService {
           saved.id,
           docTypes[index] ?? "document",
           fileKey,
+          openRequest?.id ?? null,
         );
       } catch {
         throw new BadRequestException({
@@ -150,15 +162,24 @@ export class NotificationService {
       }
     }
 
+    const attachments = await this.notifications.listAttachments(saved.id);
+    const present = new Set(attachments.map((item) => item.docType));
+    const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
+    if (missing.length > 0) {
+      throw new DomainError(
+        "documents_required",
+        `Required document copies are missing: ${missing.join(", ")}`,
+      );
+    }
+
     const now = new Date();
     if (notification.status === NotificationStatus.Draft) {
       notification.submit(now);
     } else {
       notification.resubmit(now);
-      const request = await this.notifications.openRevisionRequest(saved.id);
-      if (request) {
-        request.resolve();
-        await this.notifications.saveRevisionRequest(request);
+      if (openRequest) {
+        openRequest.resolve();
+        await this.notifications.saveRevisionRequest(openRequest);
       }
     }
     await this.notifications.save(saved);

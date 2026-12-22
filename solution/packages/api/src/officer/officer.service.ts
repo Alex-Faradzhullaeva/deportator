@@ -46,7 +46,7 @@ export class OfficerService {
   ) {}
 
   async queue(): Promise<OfficerNotificationView[]> {
-    const notifications = await this.notifications.listAll();
+    const notifications = await this.notifications.listQueue();
     return notifications.map((notification) => this.toView(notification));
   }
 
@@ -88,6 +88,12 @@ export class OfficerService {
     comment: string,
   ) {
     const notification = await this.load(notificationId);
+    if (notification.status !== NotificationStatus.UnderReview) {
+      throw new DomainError(
+        "notification_not_under_review",
+        "Only a notification under review can be returned for revision",
+      );
+    }
     const request = new RevisionRequest();
     request.notification = notification;
     request.officer = { id: officerId } as RevisionRequest["officer"];
@@ -126,6 +132,12 @@ export class OfficerService {
 
   async reject(notificationId: number, officerId: number, reason: string) {
     const notification = await this.load(notificationId);
+    if (notification.status !== NotificationStatus.UnderReview) {
+      throw new DomainError(
+        "notification_not_under_review",
+        "Only a notification under review can be rejected",
+      );
+    }
     notification.reject(reason);
     await this.notifications.save(notification);
     await this.history.add(

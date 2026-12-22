@@ -1,6 +1,6 @@
 import { InjectRepository } from "@nestjs/typeorm";
 import { Injectable } from "@nestjs/common";
-import { IsNull, Not, Repository } from "typeorm";
+import { In, IsNull, Repository } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { Attachment } from "../database/entities/attachment.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -43,12 +43,15 @@ export class NotificationRepository {
     notificationId: number,
     docType: string,
     fileKey: string,
+    revisionRequestId: number | null,
   ): Promise<void> {
     await this.attachments.insert({
       notification: { id: notificationId },
       docType,
       fileKey,
       uploadedAt: new Date(),
+      revisionRequest:
+        revisionRequestId === null ? null : { id: revisionRequestId },
     });
   }
 
@@ -94,9 +97,15 @@ export class NotificationRepository {
     await this.revisionRequests.save(request);
   }
 
-  async listAll(): Promise<Notification[]> {
+  async listQueue(): Promise<Notification[]> {
     return this.notifications.find({
-      where: { status: Not(NotificationStatus.Draft) },
+      where: {
+        status: In([
+          NotificationStatus.Sent,
+          NotificationStatus.UnderReview,
+          NotificationStatus.UnderRevision,
+        ]),
+      },
       relations: { owner: true, citizenship: true, rule: true },
       order: { id: "DESC" },
     });

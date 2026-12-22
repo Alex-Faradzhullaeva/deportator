@@ -36,6 +36,8 @@ const docTypes = [
   { value: "other", label: "Иной документ" },
 ];
 
+const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
+
 interface WizardFile extends AttachedFile {
   file: File;
 }
@@ -168,8 +170,15 @@ export function SubmitNotificationPage({
   };
 
   const submitNotification = async () => {
-    if (files.length === 0) {
-      setSubmitError("Приложите копии документов");
+    const present = new Set(files.map((item) => item.docType));
+    if (isRevision) {
+      for (const attachment of revisionNotification.data?.attachments ?? []) {
+        present.add(attachment.docType);
+      }
+    }
+    const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
+    if (missing.length > 0) {
+      setSubmitError("Приложите копии паспорта и миграционной карты");
       return;
     }
     setSubmitPending(true);

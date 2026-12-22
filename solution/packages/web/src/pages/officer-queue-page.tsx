@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/layout/header";
-import { FilterChips } from "@/components/ui/filter-chips";
 import { QueueCard } from "@/components/officer/queue-card";
 import { api } from "@/lib/api";
 import type { OfficerNotificationView } from "@/lib/api-types";
@@ -10,18 +8,9 @@ import { clearSession, getSession, headerUser } from "@/lib/auth";
 import { regionName } from "@/lib/format";
 import { errorMessage } from "@/lib/errors";
 
-const statusOptions = [
-  { value: "all", label: "Все" },
-  { value: "sent", label: "Новые" },
-  { value: "under_review", label: "На рассмотрении" },
-  { value: "registered", label: "Поставлены" },
-  { value: "rejected", label: "Отказы" },
-];
-
 export function OfficerQueuePage() {
   const navigate = useNavigate();
   const session = getSession();
-  const [filter, setFilter] = useState("all");
   const queue = useQuery({
     queryKey: ["officer-queue"],
     queryFn: () => api<OfficerNotificationView[]>("/officer/notifications"),
@@ -32,9 +21,7 @@ export function OfficerQueuePage() {
     void navigate({ to: "/login" });
   };
 
-  const visible =
-    queue.data?.filter((item) => filter === "all" || item.status === filter) ??
-    [];
+  const visible = queue.data ?? [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -50,11 +37,6 @@ export function OfficerQueuePage() {
         <h1 className="text-2xl font-semibold text-foreground">
           Очередь заявлений
         </h1>
-        <FilterChips
-          options={statusOptions}
-          value={filter}
-          onChange={setFilter}
-        />
         {queue.isPending ? (
           <p className="text-sm text-muted-foreground">Загрузка…</p>
         ) : queue.error ? (
@@ -65,7 +47,7 @@ export function OfficerQueuePage() {
           <div className="rounded-2xl bg-white px-6 py-16 text-center shadow-sm">
             <p className="font-semibold text-foreground">Заявлений нет</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              В выбранной категории пока пусто.
+              Новые заявления появятся здесь после подачи.
             </p>
           </div>
         ) : (
