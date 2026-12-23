@@ -274,8 +274,14 @@ export class ExpandReferenceData1797510358518 implements MigrationInterface {
     const manager = queryRunner.manager;
     const regionNames = new Intl.DisplayNames(["ru"], { type: "region" });
 
+    // Миграция может выполняться после частичного отката, когда часть
+    // стран осталась в базе из-за ссылок из уведомлений, поэтому
+    // вставляются только отсутствующие коды.
+    const existing = new Set(
+      (await manager.find(Country)).map((country) => country.isoCode),
+    );
     const newCodes = COUNTRY_CODES.filter(
-      (code) => !ORIGINAL_CODES.includes(code),
+      (code) => !ORIGINAL_CODES.includes(code) && !existing.has(code),
     );
     await manager.insert(
       Country,
@@ -330,7 +336,10 @@ export class ExpandReferenceData1797510358518 implements MigrationInterface {
       .createQueryBuilder()
       .delete()
       .from(Country)
-      .where("iso_code NOT IN (:...codes)", { codes: ORIGINAL_CODES })
+      .where(
+        "iso_code NOT IN (:...codes) AND iso_code NOT IN (SELECT citizenship_iso_code FROM notifications WHERE citizenship_iso_code IS NOT NULL)",
+        { codes: ORIGINAL_CODES },
+      )
       .execute();
   }
 }
