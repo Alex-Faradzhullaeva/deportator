@@ -1,6 +1,6 @@
 import { InjectRepository } from "@nestjs/typeorm";
 import { Injectable } from "@nestjs/common";
-import { Repository } from "typeorm";
+import { Repository, type EntityManager } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { StatusHistoryEntry } from "../database/entities/status-history.entity.js";
 
@@ -16,8 +16,9 @@ export class StatusHistoryRepository {
     status: NotificationStatus,
     userId: number,
     comment?: string,
+    manager?: EntityManager,
   ): Promise<void> {
-    await this.history.insert({
+    await (manager?.getRepository(StatusHistoryEntry) ?? this.history).insert({
       notification: { id: notificationId },
       status,
       changedBy: { id: userId },

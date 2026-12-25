@@ -1,6 +1,6 @@
 import { InjectRepository } from "@nestjs/typeorm";
 import { Injectable } from "@nestjs/common";
-import { In, IsNull, Repository } from "typeorm";
+import { In, IsNull, Repository, type EntityManager } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { Attachment } from "../database/entities/attachment.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -20,8 +20,13 @@ export class NotificationRepository {
     private readonly registrationDocuments: Repository<RegistrationDocument>,
   ) {}
 
-  save(notification: Notification): Promise<Notification> {
-    return this.notifications.save(notification);
+  save(
+    notification: Notification,
+    manager?: EntityManager,
+  ): Promise<Notification> {
+    return (manager?.getRepository(Notification) ?? this.notifications).save(
+      notification,
+    );
   }
 
   findById(notificationId: number): Promise<Notification | null> {
@@ -44,8 +49,11 @@ export class NotificationRepository {
     docType: string,
     fileKey: string,
     revisionRequestId: number | null,
+    manager?: EntityManager,
   ): Promise<number> {
-    const result = await this.attachments.insert({
+    const result = await (
+      manager?.getRepository(Attachment) ?? this.attachments
+    ).insert({
       notification: { id: notificationId },
       docType,
       fileKey,
@@ -56,16 +64,11 @@ export class NotificationRepository {
     return (result.identifiers[0] as { id: number }).id;
   }
 
-  async removeAttachments(attachmentIds: number[]): Promise<void> {
-    await this.attachments.delete(attachmentIds);
-  }
-
-  async removeNotification(notificationId: number): Promise<void> {
-    await this.notifications.delete(notificationId);
-  }
-
-  listAttachments(notificationId: number): Promise<Attachment[]> {
-    return this.attachments.find({
+  listAttachments(
+    notificationId: number,
+    manager?: EntityManager,
+  ): Promise<Attachment[]> {
+    return (manager?.getRepository(Attachment) ?? this.attachments).find({
       where: { notification: { id: notificationId } },
     });
   }
@@ -102,8 +105,13 @@ export class NotificationRepository {
     });
   }
 
-  async saveRevisionRequest(request: RevisionRequest): Promise<void> {
-    await this.revisionRequests.save(request);
+  async saveRevisionRequest(
+    request: RevisionRequest,
+    manager?: EntityManager,
+  ): Promise<void> {
+    await (manager?.getRepository(RevisionRequest) ?? this.revisionRequests).save(
+      request,
+    );
   }
 
   async listQueue(): Promise<Notification[]> {

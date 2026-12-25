@@ -48,10 +48,11 @@ export class SeedReferenceData1797510358516 implements MigrationInterface {
           country: { isoCode: country },
           category: ForeignerCategory.Regular,
           deadlineDays: 30,
-          countFrom:
-            wasRegistered && placeChanged
-              ? DeadlineBase.ArrivalDate
-              : DeadlineBase.EntryDate,
+          // п. 1.2: при смене места пребывания срок отсчитывается
+          // от прибытия по новому адресу, независимо от прошлого учёта.
+          countFrom: placeChanged
+            ? DeadlineBase.ArrivalDate
+            : DeadlineBase.EntryDate,
           wasRegistered,
           placeChanged,
           priority: 40,

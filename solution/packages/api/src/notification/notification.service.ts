@@ -5,6 +5,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { InjectDataSource } from "@nestjs/typeorm";
+import { DataSource } from "typeorm";
 import { NotificationStatus, DeadlineBase } from "../common/enums.js";
 import { Country } from "../database/entities/country.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -54,6 +56,8 @@ export class NotificationService {
     private readonly history: StatusHistoryRepository,
     private readonly calculator: DeadlineCalculator,
     private readonly storage: FileStorage,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   async deadlinePreview(dto: DeadlinePreviewDto): Promise<DeadlinePreviewView> {
@@ -132,8 +136,6 @@ export class NotificationService {
     notification.entryDate = dto.entryDate;
     notification.arrivalDate = dto.arrivalDate;
 
-    let saved = await this.notifications.save(notification);
-
     const { rule, deadlineDate } = await this.calculator.calculate(
       dto.citizenship,
       dto.category,
@@ -142,62 +144,84 @@ export class NotificationService {
       dto.entryDate,
       dto.arrivalDate,
     );
-    saved.rule = rule;
-    saved.deadlineDate = deadlineDate;
-    saved = await this.notifications.save(saved);
+    notification.rule = rule;
+    notification.deadlineDate = deadlineDate;
 
-    const uploadedKeys: string[] = [];
-    const addedAttachments: number[] = [];
+    // Файлы загружаются в S3 до записи в БД: если загрузка не удалась,
+    // никакие изменения заявления не сохраняются.
+    const uploads: Array<{ fileKey: string; docType: string }> = [];
     try {
       for (const [index, file] of files.entries()) {
-        const fileKey = await this.storage.upload(file);
-        uploadedKeys.push(fileKey);
-        addedAttachments.push(
-          await this.notifications.addAttachment(
-            saved.id,
-            docTypes[index] ?? "document",
-            fileKey,
-            openRequest?.id ?? null,
-          ),
-        );
+        uploads.push({
+          fileKey: await this.storage.upload(file),
+          docType: docTypes[index] ?? "document",
+        });
       }
     } catch {
-      await this.rollbackSubmit(saved.id, addedAttachments, uploadedKeys, isNew);
+      await this.storage.remove(
+        uploads.map((upload) => upload.fileKey),
+      );
       throw new BadRequestException({
-        message: "File upload failed, partially saved changes are rolled back",
-        notificationId: isNew ? null : saved.id,
+        message: "File upload failed, no changes were saved",
+        notificationId: isNew ? null : notification.id,
       });
     }
 
-    const attachments = await this.notifications.listAttachments(saved.id);
-    const present = new Set(attachments.map((item) => item.docType));
-    const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
-    if (missing.length > 0) {
-      throw new DomainError(
-        "documents_required",
-        `Required document copies are missing: ${missing.join(", ")}`,
-      );
+    try {
+      // Все изменения БД одной транзакцией: при любой ошибке внутри
+      // база откатывается к состоянию до подачи.
+      return await this.dataSource.transaction(async (manager) => {
+        const now = new Date();
+        if (notification.status === NotificationStatus.Draft) {
+          notification.submit(now);
+        } else {
+          notification.resubmit(now);
+          if (openRequest) {
+            openRequest.resolve();
+            await this.notifications.saveRevisionRequest(openRequest, manager);
+          }
+        }
+        const saved = await this.notifications.save(notification, manager);
+        for (const upload of uploads) {
+          await this.notifications.addAttachment(
+            saved.id,
+            upload.docType,
+            upload.fileKey,
+            openRequest?.id ?? null,
+            manager,
+          );
+        }
+        const attachments = await this.notifications.listAttachments(
+          saved.id,
+          manager,
+        );
+        const present = new Set(attachments.map((item) => item.docType));
+        const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
+        if (missing.length > 0) {
+          throw new DomainError(
+            "documents_required",
+            `Required document copies are missing: ${missing.join(", ")}`,
+          );
+        }
+        await this.history.add(
+          saved.id,
+          saved.status,
+          ownerId,
+          undefined,
+          manager,
+        );
+        return {
+          notificationId: saved.id,
+          status: saved.status,
+          deadlineDate: saved.deadlineDate,
+          overdue: isOverdue(saved),
+        };
+      });
+    } catch (error) {
+      // База уже откатилась, остаётся убрать загруженные файлы из S3.
+      await this.storage.remove(uploads.map((upload) => upload.fileKey));
+      throw error;
     }
-
-    const now = new Date();
-    if (notification.status === NotificationStatus.Draft) {
-      notification.submit(now);
-    } else {
-      notification.resubmit(now);
-      if (openRequest) {
-        openRequest.resolve();
-        await this.notifications.saveRevisionRequest(openRequest);
-      }
-    }
-    await this.notifications.save(saved);
-    await this.history.add(saved.id, saved.status, ownerId);
-
-    return {
-      notificationId: saved.id,
-      status: saved.status,
-      deadlineDate: saved.deadlineDate,
-      overdue: isOverdue(saved),
-    };
   }
 
   async get(
@@ -287,25 +311,6 @@ export class NotificationService {
       sentAt: notification.sentAt,
       overdue: isOverdue(notification),
     };
-  }
-
-  private async rollbackSubmit(
-    notificationId: number,
-    attachmentIds: number[],
-    fileKeys: string[],
-    deleteNotification: boolean,
-  ): Promise<void> {
-    try {
-      if (attachmentIds.length > 0) {
-        await this.notifications.removeAttachments(attachmentIds);
-      }
-      await this.storage.remove(fileKeys);
-      if (deleteNotification) {
-        await this.notifications.removeNotification(notificationId);
-      }
-    } catch {
-      // rollback is best-effort, the original error is reported anyway
-    }
   }
 
   private parseDocTypes(docTypes: string, fileCount: number): string[] {

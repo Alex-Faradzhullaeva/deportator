@@ -10,6 +10,7 @@ import {
 } from "class-validator";
 import { ForeignerCategory } from "../../common/enums.js";
 import { IsNotBeforeEntryDate } from "./date-order.constraint.js";
+import { IsCalendarDate } from "./calendar-date.constraint.js";
 
 export class SubmitNotificationDto {
   @IsString()
@@ -21,6 +22,7 @@ export class SubmitNotificationDto {
   foreignerFirstName!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDate()
   foreignerBirthDate!: string;
 
   @Matches(/^[A-Z]{2}$/)
@@ -42,9 +44,11 @@ export class SubmitNotificationDto {
   propertyAddress!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDate()
   entryDate!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDate()
   @IsNotBeforeEntryDate()
   arrivalDate!: string;
 
