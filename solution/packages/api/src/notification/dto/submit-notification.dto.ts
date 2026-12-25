@@ -9,6 +9,7 @@ import {
   Matches,
 } from "class-validator";
 import { ForeignerCategory } from "../../common/enums.js";
+import { IsNotBeforeEntryDate } from "./date-order.constraint.js";
 
 export class SubmitNotificationDto {
   @IsString()
@@ -44,6 +45,7 @@ export class SubmitNotificationDto {
   entryDate!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsNotBeforeEntryDate()
   arrivalDate!: string;
 
   @IsString()

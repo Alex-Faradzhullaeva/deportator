@@ -108,6 +108,7 @@ export class NotificationService {
       notification.deadlineDate = null;
       notification.rule = null;
     }
+    const isNew = dto.notificationId === undefined;
 
     if (
       notification.status === NotificationStatus.Draft &&
@@ -145,21 +146,27 @@ export class NotificationService {
     saved.deadlineDate = deadlineDate;
     saved = await this.notifications.save(saved);
 
-    for (const [index, file] of files.entries()) {
-      try {
+    const uploadedKeys: string[] = [];
+    const addedAttachments: number[] = [];
+    try {
+      for (const [index, file] of files.entries()) {
         const fileKey = await this.storage.upload(file);
-        await this.notifications.addAttachment(
-          saved.id,
-          docTypes[index] ?? "document",
-          fileKey,
-          openRequest?.id ?? null,
+        uploadedKeys.push(fileKey);
+        addedAttachments.push(
+          await this.notifications.addAttachment(
+            saved.id,
+            docTypes[index] ?? "document",
+            fileKey,
+            openRequest?.id ?? null,
+          ),
         );
-      } catch {
-        throw new BadRequestException({
-          message: "File upload failed, the notification remains a draft",
-          notificationId: saved.id,
-        });
       }
+    } catch {
+      await this.rollbackSubmit(saved.id, addedAttachments, uploadedKeys, isNew);
+      throw new BadRequestException({
+        message: "File upload failed, partially saved changes are rolled back",
+        notificationId: isNew ? null : saved.id,
+      });
     }
 
     const attachments = await this.notifications.listAttachments(saved.id);
@@ -280,6 +287,25 @@ export class NotificationService {
       sentAt: notification.sentAt,
       overdue: isOverdue(notification),
     };
+  }
+
+  private async rollbackSubmit(
+    notificationId: number,
+    attachmentIds: number[],
+    fileKeys: string[],
+    deleteNotification: boolean,
+  ): Promise<void> {
+    try {
+      if (attachmentIds.length > 0) {
+        await this.notifications.removeAttachments(attachmentIds);
+      }
+      await this.storage.remove(fileKeys);
+      if (deleteNotification) {
+        await this.notifications.removeNotification(notificationId);
+      }
+    } catch {
+      // rollback is best-effort, the original error is reported anyway
+    }
   }
 
   private parseDocTypes(docTypes: string, fileCount: number): string[] {

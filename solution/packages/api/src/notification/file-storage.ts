@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { extname } from "node:path";
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
@@ -53,6 +54,14 @@ export class FileStorage implements OnModuleInit {
       }),
     );
     return fileKey;
+  }
+
+  async remove(fileKeys: string[]): Promise<void> {
+    for (const fileKey of fileKeys) {
+      await this.client.send(
+        new DeleteObjectCommand({ Bucket: this.bucket, Key: fileKey }),
+      );
+    }
   }
 
   async download(fileKey: string): Promise<Buffer> {

@@ -44,8 +44,8 @@ export class NotificationRepository {
     docType: string,
     fileKey: string,
     revisionRequestId: number | null,
-  ): Promise<void> {
-    await this.attachments.insert({
+  ): Promise<number> {
+    const result = await this.attachments.insert({
       notification: { id: notificationId },
       docType,
       fileKey,
@@ -53,6 +53,15 @@ export class NotificationRepository {
       revisionRequest:
         revisionRequestId === null ? null : { id: revisionRequestId },
     });
+    return (result.identifiers[0] as { id: number }).id;
+  }
+
+  async removeAttachments(attachmentIds: number[]): Promise<void> {
+    await this.attachments.delete(attachmentIds);
+  }
+
+  async removeNotification(notificationId: number): Promise<void> {
+    await this.notifications.delete(notificationId);
   }
 
   listAttachments(notificationId: number): Promise<Attachment[]> {

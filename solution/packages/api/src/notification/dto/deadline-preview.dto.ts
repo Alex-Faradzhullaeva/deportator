@@ -1,6 +1,7 @@
 import { Transform } from "class-transformer";
 import { IsBoolean, IsIn, Matches } from "class-validator";
 import { ForeignerCategory } from "../../common/enums.js";
+import { IsNotBeforeEntryDate } from "./date-order.constraint.js";
 
 export class DeadlinePreviewDto {
   @Matches(/^[A-Z]{2}$/)
@@ -21,5 +22,6 @@ export class DeadlinePreviewDto {
   entryDate!: string;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsNotBeforeEntryDate()
   arrivalDate!: string;
 }
