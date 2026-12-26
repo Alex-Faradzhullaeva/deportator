@@ -93,6 +93,7 @@ classDiagram
         +string comment
     }
     class RevisionRequest {
+        +int id
         +int notificationId
         +int officerId
         +string comment
