@@ -158,11 +158,7 @@ export class NotificationRepository {
   async listQueue(): Promise<Notification[]> {
     return this.notifications.find({
       where: {
-        status: In([
-          NotificationStatus.Sent,
-          NotificationStatus.UnderReview,
-          NotificationStatus.UnderRevision,
-        ]),
+        status: In([NotificationStatus.Sent, NotificationStatus.UnderReview]),
       },
       relations: { owner: true, citizenship: true, rule: true },
       order: { id: "DESC" },
