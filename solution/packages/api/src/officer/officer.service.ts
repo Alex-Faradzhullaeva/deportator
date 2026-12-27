@@ -156,7 +156,7 @@ export class OfficerService {
     officerId: number,
     documentFile: Express.Multer.File | undefined,
   ) {
-    if (!documentFile) {
+    if (!documentFile || documentFile.size === 0) {
       throw new DomainError(
         "document_file_required",
         "Registration document file is required",

@@ -162,8 +162,11 @@ export function OfficerNotificationPage({ id }: { id: number }) {
 
   const approve = useMutation({
     mutationFn: () => {
+      if (!approveFile) {
+        throw new Error("Выберите файл документа о постановке на учёт");
+      }
       const formData = new FormData();
-      formData.append("document", approveFile ?? new Blob());
+      formData.append("document", approveFile);
       return apiForm(`/officer/notifications/${String(id)}/approve`, formData);
     },
     onSuccess: () => {
