@@ -11,6 +11,19 @@ import { Country } from "./country.entity.js";
 import { DeadlineRule } from "./deadline-rule.entity.js";
 import { User } from "./user.entity.js";
 
+export interface NotificationForm {
+  foreignerLastName: string;
+  foreignerFirstName: string;
+  foreignerBirthDate: string;
+  citizenshipIsoCode: string;
+  category: ForeignerCategory;
+  wasRegistered: boolean;
+  placeChanged: boolean;
+  propertyAddress: string;
+  entryDate: string;
+  arrivalDate: string;
+}
+
 @Entity("notifications")
 export class Notification {
   @PrimaryGeneratedColumn()
@@ -63,6 +76,24 @@ export class Notification {
 
   @Column({ type: "timestamptz", nullable: true })
   sentAt!: Date | null;
+
+  update(form: NotificationForm): void {
+    this.foreignerLastName = form.foreignerLastName;
+    this.foreignerFirstName = form.foreignerFirstName;
+    this.foreignerBirthDate = form.foreignerBirthDate;
+    this.citizenship = { isoCode: form.citizenshipIsoCode } as Country;
+    this.category = form.category;
+    this.wasRegistered = form.wasRegistered;
+    this.placeChanged = form.placeChanged;
+    this.propertyAddress = form.propertyAddress;
+    this.entryDate = form.entryDate;
+    this.arrivalDate = form.arrivalDate;
+  }
+
+  setDeadline(rule: DeadlineRule, deadlineDate: string): void {
+    this.rule = rule;
+    this.deadlineDate = deadlineDate;
+  }
 
   submit(now: Date): void {
     if (this.status !== NotificationStatus.Draft) {

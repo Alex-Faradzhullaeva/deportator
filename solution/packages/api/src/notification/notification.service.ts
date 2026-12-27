@@ -6,7 +6,6 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { type Environment } from "../config/configuration.js";
 import { NotificationStatus, DeadlineBase } from "../common/enums.js";
-import { Country } from "../database/entities/country.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
 import { SubmitNotificationDto } from "./dto/submit-notification.dto.js";
@@ -113,16 +112,18 @@ export class NotificationService {
     }
 
     notification.owner = { id: ownerId } as Notification["owner"];
-    notification.foreignerLastName = dto.foreignerLastName;
-    notification.foreignerFirstName = dto.foreignerFirstName;
-    notification.foreignerBirthDate = dto.foreignerBirthDate;
-    notification.citizenship = { isoCode: dto.citizenship } as Country;
-    notification.category = dto.category;
-    notification.wasRegistered = dto.wasRegistered;
-    notification.placeChanged = dto.placeChanged;
-    notification.propertyAddress = dto.propertyAddress;
-    notification.entryDate = dto.entryDate;
-    notification.arrivalDate = dto.arrivalDate;
+    notification.update({
+      foreignerLastName: dto.foreignerLastName,
+      foreignerFirstName: dto.foreignerFirstName,
+      foreignerBirthDate: dto.foreignerBirthDate,
+      citizenshipIsoCode: dto.citizenship,
+      category: dto.category,
+      wasRegistered: dto.wasRegistered,
+      placeChanged: dto.placeChanged,
+      propertyAddress: dto.propertyAddress,
+      entryDate: dto.entryDate,
+      arrivalDate: dto.arrivalDate,
+    });
 
     const { rule, deadlineDate } = await this.calculator.calculate(
       dto.citizenship,
@@ -132,8 +133,7 @@ export class NotificationService {
       dto.entryDate,
       dto.arrivalDate,
     );
-    notification.rule = rule;
-    notification.deadlineDate = deadlineDate;
+    notification.setDeadline(rule, deadlineDate);
 
     const saved = await this.notifications.save(notification);
     const now = new Date();
