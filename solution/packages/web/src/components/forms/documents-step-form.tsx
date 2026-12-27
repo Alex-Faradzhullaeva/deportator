@@ -20,6 +20,7 @@ export interface DocumentsStepFormProps {
   };
   files: AttachedFile[];
   docTypes: SelectOption[];
+  requiredDocTypes?: string[] | undefined;
   summaryItems: SummaryItem[];
   existingDocuments?: AttachmentItem[] | undefined;
   submitLabel?: string;
@@ -37,6 +38,7 @@ export function DocumentsStepForm({
   deadline,
   files,
   docTypes,
+  requiredDocTypes,
   summaryItems,
   existingDocuments,
   submitLabel = "Отправить уведомление",
@@ -67,6 +69,11 @@ export function DocumentsStepForm({
         <h3 className="text-sm font-medium text-foreground">
           Копии документов
         </h3>
+        {requiredDocTypes && requiredDocTypes.length > 0 && (
+          <p className="mt-0.5 mb-3 text-[13px] text-muted-foreground">
+            Обязательные копии: {requiredDocTypes.join(", ")}
+          </p>
+        )}
         <p className="mt-0.5 mb-3 text-[13px] text-muted-foreground">
           Для каждого файла укажите тип документа.
         </p>

@@ -30,6 +30,13 @@ export class NotificationController {
     return this.notificationService.deadlinePreview(dto);
   }
 
+  @Get("requirements")
+  requirements() {
+    return {
+      requiredDocTypes: this.notificationService.requiredDocTypes(),
+    };
+  }
+
   @Post()
   @UseInterceptors(
     FileFieldsInterceptor([{ name: "files", maxCount: 10 }], {

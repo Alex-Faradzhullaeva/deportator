@@ -3,6 +3,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { type Environment } from "../config/configuration.js";
 import { NotificationStatus, DeadlineBase } from "../common/enums.js";
 import { Country } from "../database/entities/country.entity.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -43,8 +45,6 @@ export interface DeadlinePreviewView {
   base: DeadlineBase;
 }
 
-const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
-
 @Injectable()
 export class NotificationService {
   constructor(
@@ -52,7 +52,12 @@ export class NotificationService {
     private readonly history: StatusHistoryRepository,
     private readonly calculator: DeadlineCalculator,
     private readonly storage: FileStorage,
+    private readonly config: ConfigService<Environment, true>,
   ) {}
+
+  requiredDocTypes(): string[] {
+    return this.config.get("documents").requiredDocTypes;
+  }
 
   async deadlinePreview(dto: DeadlinePreviewDto): Promise<DeadlinePreviewView> {
     const { rule, deadlineDate } = await this.calculator.calculate(
@@ -162,7 +167,9 @@ export class NotificationService {
 
     const attachments = await this.notifications.listAttachments(saved.id);
     const present = new Set(attachments.map((item) => item.docType));
-    const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
+    const missing = this.requiredDocTypes().filter(
+      (type) => !present.has(type),
+    );
     if (missing.length > 0) {
       throw new DomainError(
         "documents_required",

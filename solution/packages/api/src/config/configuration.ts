@@ -19,12 +19,19 @@ export interface AuthEnvironment {
   jwtSecret: string;
 }
 
+export interface DocumentsEnvironment {
+  requiredDocTypes: string[];
+}
+
 export interface Environment {
   port: number;
   database: DatabaseEnvironment;
   storage: StorageEnvironment;
   auth: AuthEnvironment;
+  documents: DocumentsEnvironment;
 }
+
+const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
 
 export const configuration = (): Environment => ({
   port: Number(process.env.PORT ?? 3000),
@@ -43,5 +50,10 @@ export const configuration = (): Environment => ({
   },
   auth: {
     jwtSecret: process.env.JWT_SECRET ?? "portal-dev-secret",
+  },
+  documents: {
+    requiredDocTypes: process.env.REQUIRED_DOC_TYPES
+      ? process.env.REQUIRED_DOC_TYPES.split(",").map((item) => item.trim())
+      : REQUIRED_DOC_TYPES,
   },
 });

@@ -38,7 +38,9 @@ const docTypes = [
   { value: "other", label: "Иной документ" },
 ];
 
-const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
+function requiredDocLabel(type: string): string {
+  return docTypes.find((item) => item.value === type)?.label ?? type;
+}
 
 interface WizardFile extends AttachedFile {
   file: File;
@@ -70,6 +72,12 @@ export function SubmitNotificationPage({
   const countries = useQuery({
     queryKey: ["countries"],
     queryFn: () => api<string[]>("/countries"),
+  });
+
+  const requirements = useQuery({
+    queryKey: ["notification-requirements"],
+    queryFn: () =>
+      api<{ requiredDocTypes: string[] }>("/notifications/requirements"),
   });
 
   const revisionNotification = useQuery({
@@ -174,17 +182,6 @@ export function SubmitNotificationPage({
   };
 
   const submitNotification = async () => {
-    const present = new Set(files.map((item) => item.docType));
-    if (isRevision) {
-      for (const attachment of revisionNotification.data?.attachments ?? []) {
-        present.add(attachment.docType);
-      }
-    }
-    const missing = REQUIRED_DOC_TYPES.filter((type) => !present.has(type));
-    if (missing.length > 0) {
-      setSubmitError("Приложите копии паспорта и миграционной карты");
-      return;
-    }
     setSubmitPending(true);
     setSubmitError(undefined);
     try {
@@ -290,6 +287,9 @@ export function SubmitNotificationPage({
               deadline={deadline}
               files={files}
               docTypes={docTypes}
+              requiredDocTypes={(requirements.data?.requiredDocTypes ?? []).map(
+                requiredDocLabel,
+              )}
               existingDocuments={
                 isRevision
                   ? (revisionNotification.data?.attachments ?? []).map(
