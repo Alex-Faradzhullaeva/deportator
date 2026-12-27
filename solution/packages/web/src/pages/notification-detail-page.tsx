@@ -225,7 +225,7 @@ export function NotificationDetailPage({ id }: { id: number }) {
             Статус заявления
           </h2>
           <Timeline steps={buildTimeline(data.status, entries)} />
-          {data.status === "under_revision" && (
+          {(data.status === "under_revision" || data.status === "draft") && (
             <div className="flex justify-end">
               <Button
                 onClick={() =>
@@ -235,7 +235,9 @@ export function NotificationDetailPage({ id }: { id: number }) {
                   })
                 }
               >
-                Доработать заявление
+                {data.status === "draft"
+                  ? "Продолжить подачу"
+                  : "Доработать заявление"}
               </Button>
             </div>
           )}

@@ -11,6 +11,7 @@ export class DomainErrorFilter implements ExceptionFilter {
       code: exception.code,
       message: exception.message,
       statusCode: HttpStatus.BAD_REQUEST,
+      ...exception.details,
     });
   }
 }

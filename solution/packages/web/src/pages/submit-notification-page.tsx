@@ -15,7 +15,7 @@ import {
   type StayErrors,
 } from "@/components/forms/stay-step-form";
 import type { AttachedFile } from "@/components/ui/file-list";
-import { api, apiForm } from "@/lib/api";
+import { api, apiForm, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import type {
   DeadlinePreview,
@@ -63,6 +63,7 @@ export function SubmitNotificationPage({
   const [revisionComment, setRevisionComment] = useState<string | undefined>(
     undefined,
   );
+  const [draftId, setDraftId] = useState<number | undefined>(undefined);
 
   const isRevision = revisionId !== undefined;
 
@@ -87,7 +88,7 @@ export function SubmitNotificationPage({
 
   useEffect(() => {
     const view = revisionNotification.data;
-    if (!view || view.status !== "under_revision") {
+    if (!view || (view.status !== "under_revision" && view.status !== "draft")) {
       return;
     }
     setForm({
@@ -199,8 +200,11 @@ export function SubmitNotificationPage({
       formData.append("entryDate", form.entryDate);
       formData.append("arrivalDate", form.arrivalDate);
       formData.append("docTypes", JSON.stringify(files.map((f) => f.docType)));
-      if (isRevision) {
-        formData.append("notificationId", String(revisionId));
+      const continuationId = isRevision
+        ? revisionId
+        : (draftId ?? undefined);
+      if (continuationId !== undefined) {
+        formData.append("notificationId", String(continuationId));
       }
       for (const item of files) {
         formData.append("files", item.file);
@@ -211,6 +215,13 @@ export function SubmitNotificationPage({
         params: { id: String(result.notificationId) },
       });
     } catch (requestError) {
+      if (
+        requestError instanceof ApiError &&
+        requestError.notificationId !== undefined &&
+        !isRevision
+      ) {
+        setDraftId(requestError.notificationId);
+      }
       setSubmitError(errorMessage(requestError));
     } finally {
       setSubmitPending(false);

@@ -5,6 +5,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly notificationId?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,11 +35,17 @@ export async function api<T>(
     const data = (await response.json().catch(() => null)) as {
       message?: string | string[];
       code?: string;
+      notificationId?: number;
     } | null;
     const message = Array.isArray(data?.message)
       ? data.message.join(", ")
       : (data?.message ?? "Ошибка сервера, попробуйте позже");
-    throw new ApiError(message, response.status, data?.code);
+    throw new ApiError(
+      message,
+      response.status,
+      data?.code,
+      data?.notificationId,
+    );
   }
   return (await response.json()) as T;
 }
@@ -56,11 +63,17 @@ export async function apiForm<T>(path: string, formData: FormData): Promise<T> {
     const data = (await response.json().catch(() => null)) as {
       message?: string | string[];
       code?: string;
+      notificationId?: number;
     } | null;
     const message = Array.isArray(data?.message)
       ? data.message.join(", ")
       : (data?.message ?? "Ошибка сервера, попробуйте позже");
-    throw new ApiError(message, response.status, data?.code);
+    throw new ApiError(
+      message,
+      response.status,
+      data?.code,
+      data?.notificationId,
+    );
   }
   return (await response.json()) as T;
 }

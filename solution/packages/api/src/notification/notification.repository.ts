@@ -86,6 +86,13 @@ export class NotificationRepository {
     });
   }
 
+  async removeAttachments(attachmentIds: number[]): Promise<void> {
+    if (attachmentIds.length === 0) {
+      return;
+    }
+    await this.attachments.delete(attachmentIds);
+  }
+
   findAttachment(
     notificationId: number,
     attachmentId: number,
