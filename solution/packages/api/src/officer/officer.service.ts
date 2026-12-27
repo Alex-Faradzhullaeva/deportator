@@ -86,6 +86,7 @@ export class OfficerService {
     notificationId: number,
     officerId: number,
     comment: string,
+    requestedDocTypes: string[],
   ) {
     const notification = await this.load(notificationId);
     if (notification.status !== NotificationStatus.UnderReview) {
@@ -98,6 +99,7 @@ export class OfficerService {
     request.notification = notification;
     request.officer = { id: officerId } as RevisionRequest["officer"];
     request.comment = comment;
+    request.requestedDocTypes = JSON.stringify(requestedDocTypes);
     request.createdAt = new Date();
     request.resolvedAt = null;
     await this.notifications.addRevisionRequest(request);

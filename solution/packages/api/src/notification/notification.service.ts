@@ -203,6 +203,27 @@ export class NotificationService {
             `Required document copies are missing: ${missing.join(", ")}`,
           );
         }
+        if (openRequest) {
+          const requested = openRequest.requestedDocTypes
+            ? (JSON.parse(openRequest.requestedDocTypes) as string[])
+            : [];
+          const requestAttachments =
+            await this.notifications.listRequestAttachments(
+              saved.id,
+              openRequest.id,
+              manager,
+            );
+          const sentNow = new Set(
+            requestAttachments.map((item) => item.docType),
+          );
+          const notSent = requested.filter((type) => !sentNow.has(type));
+          if (notSent.length > 0) {
+            throw new DomainError(
+              "revision_documents_missing",
+              `Requested documents are still missing: ${notSent.join(", ")}`,
+            );
+          }
+        }
         await this.history.add(
           saved.id,
           saved.status,

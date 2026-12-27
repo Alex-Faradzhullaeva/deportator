@@ -38,6 +38,12 @@ function statusStepLabel(status: string, repeated = false): string {
   }
 }
 
+const docTypeOptions = [
+  { value: "passport", label: "Паспорт" },
+  { value: "migration_card", label: "Миграционная карта" },
+  { value: "other", label: "Иной документ" },
+];
+
 function buildTimeline(
   status: OfficerNotificationView["status"],
   history: HistoryEntry[],
@@ -95,6 +101,7 @@ export function OfficerNotificationPage({ id }: { id: number }) {
 
   const [revisionOpen, setRevisionOpen] = useState(false);
   const [revisionComment, setRevisionComment] = useState("");
+  const [requestedDocTypes, setRequestedDocTypes] = useState<string[]>([]);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
@@ -124,11 +131,15 @@ export function OfficerNotificationPage({ id }: { id: number }) {
   const revisionRequest = useMutation({
     mutationFn: () =>
       api(`/officer/notifications/${String(id)}/revision-request`, {
-        body: { comment: revisionComment },
+        body: {
+          comment: revisionComment,
+          docTypes: requestedDocTypes,
+        },
       }),
     onSuccess: () => {
       setRevisionOpen(false);
       setRevisionComment("");
+      setRequestedDocTypes([]);
       setActionError(undefined);
       invalidate();
     },
@@ -340,6 +351,15 @@ export function OfficerNotificationPage({ id }: { id: number }) {
       <RevisionRequestDialog
         comment={revisionComment}
         onCommentChange={setRevisionComment}
+        docTypes={docTypeOptions}
+        selectedDocTypes={requestedDocTypes}
+        onDocTypeToggle={(docType) =>
+          setRequestedDocTypes((previous) =>
+            previous.includes(docType)
+              ? previous.filter((item) => item !== docType)
+              : [...previous, docType],
+          )
+        }
         open={revisionOpen}
         onClose={() => setRevisionOpen(false)}
         onConfirm={() => revisionRequest.mutate()}

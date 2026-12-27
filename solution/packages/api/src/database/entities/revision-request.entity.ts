@@ -25,6 +25,9 @@ export class RevisionRequest {
   @Column({ type: "varchar" })
   comment!: string;
 
+  @Column({ type: "varchar", nullable: true })
+  requestedDocTypes!: string | null;
+
   @Column({ type: "timestamptz" })
   createdAt!: Date;
 

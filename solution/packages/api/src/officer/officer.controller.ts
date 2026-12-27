@@ -82,7 +82,12 @@ export class OfficerController {
     @CurrentUser() user: AuthUser,
     @Body() dto: RevisionRequestDto,
   ) {
-    return this.officerService.sendForRevision(id, user.id, dto.comment);
+    return this.officerService.sendForRevision(
+      id,
+      user.id,
+      dto.comment,
+      dto.docTypes ?? [],
+    );
   }
 
   @Post(":id/reject")

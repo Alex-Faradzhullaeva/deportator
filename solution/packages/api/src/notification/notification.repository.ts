@@ -73,6 +73,19 @@ export class NotificationRepository {
     });
   }
 
+  listRequestAttachments(
+    notificationId: number,
+    revisionRequestId: number,
+    manager?: EntityManager,
+  ): Promise<Attachment[]> {
+    return (manager?.getRepository(Attachment) ?? this.attachments).find({
+      where: {
+        notification: { id: notificationId },
+        revisionRequest: { id: revisionRequestId },
+      },
+    });
+  }
+
   findAttachment(
     notificationId: number,
     attachmentId: number,
