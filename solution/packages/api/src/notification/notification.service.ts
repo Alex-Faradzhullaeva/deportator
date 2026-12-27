@@ -93,9 +93,8 @@ export class NotificationService {
         found.status !== NotificationStatus.Draft &&
         found.status !== NotificationStatus.UnderRevision
       ) {
-        throw new DomainError(
-          "notification_not_submittable",
-          "Notification has already been submitted",
+        throw new NotFoundException(
+          "Notification not found or has already been submitted",
         );
       }
       if (found.owner.id !== ownerId) {
