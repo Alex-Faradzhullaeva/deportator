@@ -1,14 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/ui/wordmark";
+import { RegisterDetailsForm, type RegisterDetails } from "@/components/forms/register-details-form";
+import { RegisterCodeForm } from "@/components/forms/register-code-form";
 import { api, ApiError } from "@/lib/api";
 import { setSession, type Session } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
-import { formatPhone, phoneRest } from "@/lib/format";
+import { phoneRest } from "@/lib/format";
 
 const PHONE_PATTERN = /^\+?\d{10,15}$/;
 
@@ -17,17 +16,10 @@ interface LoginResponse {
   user: Session["user"];
 }
 
-interface RegisterForm {
-  lastName: string;
-  firstName: string;
-  middleName: string;
-  phone: string;
-}
-
 export function RegisterPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<"form" | "code">("form");
-  const [form, setForm] = useState<RegisterForm>({
+  const [form, setForm] = useState<RegisterDetails>({
     lastName: "",
     firstName: "",
     middleName: "",
@@ -84,22 +76,7 @@ export function RegisterPage() {
     onError: (mutationError) => setError(errorMessage(mutationError)),
   });
 
-  const update =
-    (key: keyof RegisterForm) =>
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      setForm((previous) => ({ ...previous, [key]: event.target.value }));
-    };
-
-  const updatePhone = (value: string) => {
-    const rest = phoneRest(value);
-    setForm((previous) => ({
-      ...previous,
-      phone: rest ? `+7${rest}` : "",
-    }));
-  };
-
-  const submitForm = (event: FormEvent) => {
-    event.preventDefault();
+  const submitForm = () => {
     if (!form.lastName || !form.firstName) {
       setError("Укажите фамилию и имя");
       return;
@@ -111,8 +88,7 @@ export function RegisterPage() {
     register.mutate();
   };
 
-  const submitCode = (event: FormEvent) => {
-    event.preventDefault();
+  const submitCode = () => {
     if (code.length < 4) {
       setError("Введите код из СМС");
       return;
@@ -126,68 +102,35 @@ export function RegisterPage() {
         <Wordmark className="text-3xl" />
       </Link>
       {step === "form" ? (
-        <form
+        <RegisterDetailsForm
+          value={form}
+          onChange={(patch) =>
+            setForm((previous) => {
+              if (patch.phone !== undefined) {
+                const rest = phoneRest(patch.phone);
+                return {
+                  ...previous,
+                  ...patch,
+                  phone: rest ? `+7${rest}` : "",
+                };
+              }
+              return { ...previous, ...patch };
+            })
+          }
           onSubmit={submitForm}
-          className="w-96 rounded-2xl bg-white p-8 shadow-sm"
-        >
-          <div className="flex flex-col gap-5">
-            <Field
-              label="Фамилия"
-              error={error && !form.lastName ? error : undefined}
-            >
-              <Input
-                value={form.lastName}
-                onChange={update("lastName")}
-                autoFocus
-              />
-            </Field>
-            <Field label="Имя">
-              <Input value={form.firstName} onChange={update("firstName")} />
-            </Field>
-            <Field label="Отчество">
-              <Input
-                value={form.middleName}
-                onChange={update("middleName")}
-                placeholder="При наличии"
-              />
-            </Field>
-            <Field label="Мобильный телефон" error={phoneError}>
-              <Input
-                value={formatPhone(form.phone)}
-                onChange={(event) => updatePhone(event.target.value)}
-                placeholder="+7 993 123 17 56"
-                inputMode="tel"
-              />
-            </Field>
-            <Button disabled={register.isPending}>
-              {register.isPending ? "Отправляем код…" : "Получить код"}
-            </Button>
-          </div>
-        </form>
+          pending={register.isPending}
+          error={error}
+          phoneError={phoneError}
+        />
       ) : (
-        <form
+        <RegisterCodeForm
+          phone={form.phone}
+          code={code}
+          onCodeChange={setCode}
           onSubmit={submitCode}
-          className="w-96 rounded-2xl bg-white p-8 shadow-sm"
-        >
-          <div className="flex flex-col gap-6">
-            <Field
-              label="Код из СМС"
-              hint={`Отправили на ${formatPhone(form.phone)}`}
-              error={error}
-            >
-              <Input
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                inputMode="numeric"
-                maxLength={6}
-                autoFocus
-              />
-            </Field>
-            <Button disabled={confirm.isPending}>
-              {confirm.isPending ? "Подтверждаем…" : "Подтвердить"}
-            </Button>
-          </div>
-        </form>
+          pending={confirm.isPending}
+          error={error}
+        />
       )}
       <p className="text-sm text-muted-foreground">
         Уже есть аккаунт?{" "}
