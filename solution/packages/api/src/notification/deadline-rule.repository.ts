@@ -22,4 +22,14 @@ export class DeadlineRuleRepository {
       rule.matches(citizenship, category, wasRegistered, placeChanged),
     );
   }
+
+  listReference(): Promise<DeadlineRule[]> {
+    return this.rules.find({
+      where: {
+        category: ForeignerCategory.Regular,
+        wasRegistered: false,
+      },
+      relations: { country: true },
+    });
+  }
 }

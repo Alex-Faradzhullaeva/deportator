@@ -1,24 +1,32 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/layout/header";
 import { DeadlineChips } from "@/components/home/deadline-chips";
 import { Hero } from "@/components/home/hero";
 import { ProcessSteps } from "@/components/home/process-steps";
+import { api } from "@/lib/api";
 import { clearSession, getSession } from "@/lib/auth";
 
-const deadlineChips = [
-  { country: "Беларусь", days: 90 },
-  { country: "Украина", days: 90 },
-  { country: "Казахстан", days: 30 },
-  { country: "Киргизия", days: 30 },
-  { country: "Армения", days: 30 },
-  { country: "Таджикистан", days: 15 },
-  { country: "Узбекистан", days: 15 },
-];
+interface ReferenceDeadlines {
+  deadlines: Array<{ country: string; days: number }>;
+  movesFromArrival: string[];
+}
 
 export function HomePage() {
   const navigate = useNavigate();
   const session = getSession();
   const isOwner = session?.user.role === "owner";
+
+  const deadlines = useQuery({
+    queryKey: ["reference-deadlines"],
+    queryFn: () => api<ReferenceDeadlines>("/reference/deadlines"),
+  });
+
+  const movesFromArrival = deadlines.data?.movesFromArrival ?? [];
+  const hint =
+    movesFromArrival.length > 0
+      ? `Считается со дня въезда в страну. При смене места пребывания в ${movesFromArrival.join(", ")} срок считается со дня вселения в новое помещение.`
+      : "Считается со дня въезда в страну.";
 
   return (
     <div className="min-h-screen bg-background">
@@ -85,8 +93,8 @@ export function HomePage() {
         </div>
         <DeadlineChips
           title="Срок подачи уведомления"
-          hint="Считается со дня въезда, а при смене места пребывания — со дня вселения в новое помещение."
-          chips={deadlineChips}
+          hint={hint}
+          chips={deadlines.data?.deadlines ?? []}
         />
       </main>
     </div>

@@ -17,6 +17,7 @@ import { NotificationRepository } from "./notification.repository.js";
 import { NotificationService } from "./notification.service.js";
 import { RegistrationDocumentController } from "./registration-document.controller.js";
 import { RegistrationDocumentService } from "./registration-document.service.js";
+import { ReferenceController } from "./reference.controller.js";
 import { StatusHistoryRepository } from "./status-history.repository.js";
 
 @Module({
@@ -36,6 +37,7 @@ import { StatusHistoryRepository } from "./status-history.repository.js";
     NotificationController,
     RegistrationDocumentController,
     CountryController,
+    ReferenceController,
   ],
   providers: [
     NotificationService,
