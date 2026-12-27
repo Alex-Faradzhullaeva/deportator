@@ -36,6 +36,17 @@ export class NotificationRepository {
     });
   }
 
+  findByIdForUpdate(
+    notificationId: number,
+    manager: EntityManager,
+  ): Promise<Notification | null> {
+    return manager.getRepository(Notification).findOne({
+      where: { id: notificationId },
+      relations: { owner: true, citizenship: true, rule: true },
+      lock: { mode: "pessimistic_write" },
+    });
+  }
+
   findByOwner(ownerId: number): Promise<Notification[]> {
     return this.notifications.find({
       where: { owner: { id: ownerId } },
@@ -110,12 +121,22 @@ export class NotificationRepository {
     });
   }
 
-  async setRegistrationDocument(document: RegistrationDocument): Promise<void> {
-    await this.registrationDocuments.insert(document);
+  async setRegistrationDocument(
+    document: RegistrationDocument,
+    manager?: EntityManager,
+  ): Promise<void> {
+    await (manager?.getRepository(RegistrationDocument) ?? this.registrationDocuments).insert(
+      document,
+    );
   }
 
-  async addRevisionRequest(request: RevisionRequest): Promise<void> {
-    await this.revisionRequests.insert(request);
+  async addRevisionRequest(
+    request: RevisionRequest,
+    manager?: EntityManager,
+  ): Promise<void> {
+    await (manager?.getRepository(RevisionRequest) ?? this.revisionRequests).insert(
+      request,
+    );
   }
 
   openRevisionRequest(notificationId: number): Promise<RevisionRequest | null> {

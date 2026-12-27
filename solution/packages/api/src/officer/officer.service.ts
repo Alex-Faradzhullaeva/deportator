@@ -1,5 +1,7 @@
 import { extname } from "node:path";
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { InjectDataSource } from "@nestjs/typeorm";
+import { DataSource } from "typeorm";
 import { NotificationStatus } from "../common/enums.js";
 import { RegistrationDocument } from "../database/entities/registration-document.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
@@ -43,6 +45,8 @@ export class OfficerService {
     private readonly notifications: NotificationRepository,
     private readonly history: StatusHistoryRepository,
     private readonly storage: FileStorage,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   async queue(): Promise<OfficerNotificationView[]> {
@@ -75,11 +79,25 @@ export class OfficerService {
   }
 
   async open(notificationId: number, officerId: number) {
-    const notification = await this.load(notificationId);
-    notification.startReview();
-    await this.notifications.save(notification);
-    await this.history.add(notificationId, notification.status, officerId);
-    return { notificationId, status: notification.status };
+    return this.dataSource.transaction(async (manager) => {
+      const notification = await this.notifications.findByIdForUpdate(
+        notificationId,
+        manager,
+      );
+      if (!notification) {
+        throw new NotFoundException("Notification not found");
+      }
+      notification.startReview();
+      await this.notifications.save(notification, manager);
+      await this.history.add(
+        notificationId,
+        notification.status,
+        officerId,
+        undefined,
+        manager,
+      );
+      return { notificationId, status: notification.status };
+    });
   }
 
   async sendForRevision(
@@ -88,30 +106,39 @@ export class OfficerService {
     comment: string,
     requestedDocTypes: string[],
   ) {
-    const notification = await this.load(notificationId);
-    if (notification.status !== NotificationStatus.UnderReview) {
-      throw new DomainError(
-        "notification_not_under_review",
-        "Only a notification under review can be returned for revision",
+    return this.dataSource.transaction(async (manager) => {
+      const notification = await this.notifications.findByIdForUpdate(
+        notificationId,
+        manager,
       );
-    }
-    const request = new RevisionRequest();
-    request.notification = notification;
-    request.officer = { id: officerId } as RevisionRequest["officer"];
-    request.comment = comment;
-    request.requestedDocTypes = JSON.stringify(requestedDocTypes);
-    request.createdAt = new Date();
-    request.resolvedAt = null;
-    await this.notifications.addRevisionRequest(request);
-    notification.returnForRevision();
-    await this.notifications.save(notification);
-    await this.history.add(
-      notificationId,
-      notification.status,
-      officerId,
-      comment,
-    );
-    return { notificationId, status: notification.status };
+      if (!notification) {
+        throw new NotFoundException("Notification not found");
+      }
+      if (notification.status !== NotificationStatus.UnderReview) {
+        throw new DomainError(
+          "notification_not_under_review",
+          "Only a notification under review can be returned for revision",
+        );
+      }
+      const request = new RevisionRequest();
+      request.notification = notification;
+      request.officer = { id: officerId } as RevisionRequest["officer"];
+      request.comment = comment;
+      request.requestedDocTypes = JSON.stringify(requestedDocTypes);
+      request.createdAt = new Date();
+      request.resolvedAt = null;
+      await this.notifications.addRevisionRequest(request, manager);
+      notification.returnForRevision();
+      await this.notifications.save(notification, manager);
+      await this.history.add(
+        notificationId,
+        notification.status,
+        officerId,
+        comment,
+        manager,
+      );
+      return { notificationId, status: notification.status };
+    });
   }
 
   async getDocument(notificationId: number): Promise<StoredFile> {
@@ -133,22 +160,31 @@ export class OfficerService {
   }
 
   async reject(notificationId: number, officerId: number, reason: string) {
-    const notification = await this.load(notificationId);
-    if (notification.status !== NotificationStatus.UnderReview) {
-      throw new DomainError(
-        "notification_not_under_review",
-        "Only a notification under review can be rejected",
+    return this.dataSource.transaction(async (manager) => {
+      const notification = await this.notifications.findByIdForUpdate(
+        notificationId,
+        manager,
       );
-    }
-    notification.reject(reason);
-    await this.notifications.save(notification);
-    await this.history.add(
-      notificationId,
-      notification.status,
-      officerId,
-      reason,
-    );
-    return { notificationId, status: notification.status };
+      if (!notification) {
+        throw new NotFoundException("Notification not found");
+      }
+      if (notification.status !== NotificationStatus.UnderReview) {
+        throw new DomainError(
+          "notification_not_under_review",
+          "Only a notification under review can be rejected",
+        );
+      }
+      notification.reject(reason);
+      await this.notifications.save(notification, manager);
+      await this.history.add(
+        notificationId,
+        notification.status,
+        officerId,
+        reason,
+        manager,
+      );
+      return { notificationId, status: notification.status };
+    });
   }
 
   async approve(
@@ -162,23 +198,42 @@ export class OfficerService {
         "Registration document file is required",
       );
     }
-    const notification = await this.load(notificationId);
-    notification.register();
     const fileKey = await this.storage.upload(documentFile);
-    const document = new RegistrationDocument();
-    document.notification = notification;
-    document.officer = { id: officerId } as RegistrationDocument["officer"];
-    document.issueDate = new Date().toISOString().slice(0, 10);
-    document.fileKey = fileKey;
-    await this.notifications.setRegistrationDocument(document);
-    await this.notifications.save(notification);
-    await this.history.add(notificationId, notification.status, officerId);
-    return {
-      notificationId,
-      status: notification.status,
-      deadlineDate: notification.deadlineDate,
-      overdue: isOverdue(notification),
-    };
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const notification = await this.notifications.findByIdForUpdate(
+          notificationId,
+          manager,
+        );
+        if (!notification) {
+          throw new NotFoundException("Notification not found");
+        }
+        notification.register();
+        const document = new RegistrationDocument();
+        document.notification = notification;
+        document.officer = { id: officerId } as RegistrationDocument["officer"];
+        document.issueDate = new Date().toISOString().slice(0, 10);
+        document.fileKey = fileKey;
+        await this.notifications.setRegistrationDocument(document, manager);
+        await this.notifications.save(notification, manager);
+        await this.history.add(
+          notificationId,
+          notification.status,
+          officerId,
+          undefined,
+          manager,
+        );
+        return {
+          notificationId,
+          status: notification.status,
+          deadlineDate: notification.deadlineDate,
+          overdue: isOverdue(notification),
+        };
+      });
+    } catch (error) {
+      await this.storage.remove([fileKey]);
+      throw error;
+    }
   }
 
   async downloadAttachment(
