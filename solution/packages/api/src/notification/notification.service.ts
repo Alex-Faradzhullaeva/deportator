@@ -1,4 +1,3 @@
-import { extname } from "node:path";
 import { Injectable } from "@nestjs/common";
 import {
   ForbiddenException,
@@ -236,27 +235,6 @@ export class NotificationService {
       changedAt: entry.changedAt,
       comment: entry.comment,
     }));
-  }
-
-  async getDocument(
-    ownerId: number,
-    notificationId: number,
-  ): Promise<{ content: Buffer; fileName: string }> {
-    const notification = await this.loadOwned(ownerId, notificationId);
-    const document = await this.notifications.findRegistrationDocument(
-      notification.id,
-    );
-    if (!document) {
-      throw new DomainError(
-        "document_not_ready",
-        "Registration document is not issued yet",
-      );
-    }
-    const content = await this.storage.download(document.fileKey);
-    return {
-      content,
-      fileName: `registration-document-${document.issueDate}${extname(document.fileKey)}`,
-    };
   }
 
   private async loadOwned(

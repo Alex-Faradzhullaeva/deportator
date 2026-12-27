@@ -15,6 +15,8 @@ import { FileStorage } from "./file-storage.js";
 import { NotificationController } from "./notification.controller.js";
 import { NotificationRepository } from "./notification.repository.js";
 import { NotificationService } from "./notification.service.js";
+import { RegistrationDocumentController } from "./registration-document.controller.js";
+import { RegistrationDocumentService } from "./registration-document.service.js";
 import { StatusHistoryRepository } from "./status-history.repository.js";
 
 @Module({
@@ -30,9 +32,14 @@ import { StatusHistoryRepository } from "./status-history.repository.js";
       RegistrationDocument,
     ]),
   ],
-  controllers: [NotificationController, CountryController],
+  controllers: [
+    NotificationController,
+    RegistrationDocumentController,
+    CountryController,
+  ],
   providers: [
     NotificationService,
+    RegistrationDocumentService,
     DeadlineCalculator,
     DeadlineRuleRepository,
     NotificationRepository,
