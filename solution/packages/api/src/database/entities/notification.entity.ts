@@ -103,7 +103,7 @@ export class Notification {
       );
     }
     this.sentAt = now;
-    this.status = NotificationStatus.Sent;
+    this.status = NotificationStatus.UnderReview;
   }
 
   register(): void {
