@@ -75,7 +75,7 @@ export class NotificationRepository {
     return (result.identifiers[0] as { id: number }).id;
   }
 
-  listAttachments(
+  findAttachments(
     notificationId: number,
     manager?: EntityManager,
   ): Promise<Attachment[]> {
@@ -139,7 +139,7 @@ export class NotificationRepository {
     );
   }
 
-  openRevisionRequest(notificationId: number): Promise<RevisionRequest | null> {
+  findOpenRevisionRequest(notificationId: number): Promise<RevisionRequest | null> {
     return this.revisionRequests.findOne({
       where: { notification: { id: notificationId }, resolvedAt: IsNull() },
       order: { id: "DESC" },

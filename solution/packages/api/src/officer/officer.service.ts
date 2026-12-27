@@ -57,7 +57,7 @@ export class OfficerService {
   async get(notificationId: number): Promise<OfficerNotificationView> {
     const notification = await this.load(notificationId);
     const attachments =
-      await this.notifications.listAttachments(notificationId);
+      await this.notifications.findAttachments(notificationId);
     return {
       ...this.toView(notification),
       attachments: attachments.map((attachment) => ({

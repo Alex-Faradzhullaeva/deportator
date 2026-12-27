@@ -48,7 +48,7 @@ export interface DeadlinePreviewView {
 export class NotificationService {
   constructor(
     private readonly notifications: NotificationRepository,
-    private readonly history: StatusHistoryRepository,
+    private readonly statusHistory: StatusHistoryRepository,
     private readonly calculator: DeadlineCalculator,
     private readonly storage: FileStorage,
     private readonly config: ConfigService<Environment, true>,
@@ -102,7 +102,7 @@ export class NotificationService {
       }
       notification = found;
       if (found.status === NotificationStatus.UnderRevision) {
-        openRequest = await this.notifications.openRevisionRequest(found.id);
+        openRequest = await this.notifications.findOpenRevisionRequest(found.id);
       }
     } else {
       notification = new Notification();
@@ -166,7 +166,7 @@ export class NotificationService {
       );
     }
 
-    const attachments = await this.notifications.listAttachments(saved.id);
+    const attachments = await this.notifications.findAttachments(saved.id);
     const present = new Set(attachments.map((item) => item.docType));
     const missing = this.requiredDocTypes().filter(
       (type) => !present.has(type),
@@ -204,7 +204,7 @@ export class NotificationService {
       notification.submit(now);
     }
     const submitted = await this.notifications.save(notification);
-    await this.history.add(submitted.id, submitted.status, ownerId);
+    await this.statusHistory.add(submitted.id, submitted.status, ownerId);
     return {
       notificationId: submitted.id,
       status: submitted.status,
@@ -219,7 +219,7 @@ export class NotificationService {
   ): Promise<NotificationView> {
     const notification = await this.loadOwned(ownerId, notificationId);
     const attachments =
-      await this.notifications.listAttachments(notificationId);
+      await this.notifications.findAttachments(notificationId);
     return {
       ...this.toView(notification),
       attachments: attachments.map((attachment) => ({
@@ -235,9 +235,9 @@ export class NotificationService {
     return notifications.map((notification) => this.toView(notification));
   }
 
-  async getHistory(ownerId: number, notificationId: number) {
+  async history(ownerId: number, notificationId: number) {
     const notification = await this.loadOwned(ownerId, notificationId);
-    const entries = await this.history.forNotification(notification.id);
+    const entries = await this.statusHistory.forNotification(notification.id);
     return entries.map((entry) => ({
       status: entry.status,
       changedAt: entry.changedAt,

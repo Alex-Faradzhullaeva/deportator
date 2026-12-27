@@ -65,10 +65,10 @@ export class NotificationController {
   }
 
   @Get(":id/history")
-  getHistory(
+  history(
     @CurrentUser() user: AuthUser,
     @Param("id", ParseIntPipe) id: number,
   ) {
-    return this.notificationService.getHistory(user.id, id);
+    return this.notificationService.history(user.id, id);
   }
 }
