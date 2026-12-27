@@ -44,6 +44,8 @@ const docTypeOptions = [
   { value: "other", label: "Иной документ" },
 ];
 
+type OfficerDecisionKind = "revision" | "reject" | "approve";
+
 function buildTimeline(
   status: OfficerNotificationView["status"],
   history: HistoryEntry[],
@@ -128,50 +130,49 @@ export function OfficerNotificationPage({ id }: { id: number }) {
     onError: (error) => setActionError(errorMessage(error)),
   });
 
-  const revisionRequest = useMutation({
-    mutationFn: () =>
-      api(`/officer/notifications/${String(id)}/revision-request`, {
-        body: {
-          comment: revisionComment,
-          docTypes: requestedDocTypes,
-        },
-      }),
-    onSuccess: () => {
-      setRevisionOpen(false);
-      setRevisionComment("");
-      setRequestedDocTypes([]);
-      setActionError(undefined);
-      invalidate();
-    },
-    onError: (error) => setActionError(errorMessage(error)),
-  });
-
-  const reject = useMutation({
-    mutationFn: () =>
-      api(`/officer/notifications/${String(id)}/reject`, {
-        body: { reason: rejectReason },
-      }),
-    onSuccess: () => {
-      setRejectOpen(false);
-      setRejectReason("");
-      setActionError(undefined);
-      invalidate();
-    },
-    onError: (error) => setActionError(errorMessage(error)),
-  });
-
-  const approve = useMutation({
-    mutationFn: () => {
-      if (!approveFile) {
-        throw new Error("Выберите файл документа о постановке на учёт");
-      }
+  const decide = useMutation({
+    mutationFn: (input: {
+      kind: OfficerDecisionKind;
+      comment?: string;
+      reason?: string;
+      docTypes?: string[];
+    }) => {
       const formData = new FormData();
-      formData.append("document", approveFile);
-      return apiForm(`/officer/notifications/${String(id)}/approve`, formData);
+      formData.append("decision", input.kind);
+      if (input.comment !== undefined) {
+        formData.append("comment", input.comment);
+      }
+      if (input.reason !== undefined) {
+        formData.append("reason", input.reason);
+      }
+      if (input.docTypes !== undefined) {
+        formData.append("docTypes", JSON.stringify(input.docTypes));
+      }
+      if (input.kind === "approve") {
+        if (!approveFile) {
+          throw new Error("Выберите файл документа о постановке на учёт");
+        }
+        formData.append("document", approveFile);
+      }
+      return apiForm(
+        `/officer/notifications/${String(id)}/decisions`,
+        formData,
+      );
     },
-    onSuccess: () => {
-      setApproveOpen(false);
-      setApproveFile(null);
+    onSuccess: (_result, input) => {
+      if (input.kind === "revision") {
+        setRevisionOpen(false);
+        setRevisionComment("");
+        setRequestedDocTypes([]);
+      }
+      if (input.kind === "reject") {
+        setRejectOpen(false);
+        setRejectReason("");
+      }
+      if (input.kind === "approve") {
+        setApproveOpen(false);
+        setApproveFile(null);
+      }
       setActionError(undefined);
       invalidate();
     },
@@ -365,16 +366,22 @@ export function OfficerNotificationPage({ id }: { id: number }) {
         }
         open={revisionOpen}
         onClose={() => setRevisionOpen(false)}
-        onConfirm={() => revisionRequest.mutate()}
-        pending={revisionRequest.isPending}
+        onConfirm={() =>
+          decide.mutate({
+            kind: "revision",
+            comment: revisionComment,
+            docTypes: requestedDocTypes,
+          })
+        }
+        pending={decide.isPending}
       />
       <RejectDialog
         reason={rejectReason}
         onReasonChange={setRejectReason}
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
-        onConfirm={() => reject.mutate()}
-        pending={reject.isPending}
+        onConfirm={() => decide.mutate({ kind: "reject", reason: rejectReason })}
+        pending={decide.isPending}
       />
       <ApproveDialog
         fileName={approveFile?.name}
@@ -382,8 +389,8 @@ export function OfficerNotificationPage({ id }: { id: number }) {
         onFileSelect={setApproveFile}
         open={approveOpen}
         onClose={() => setApproveOpen(false)}
-        onConfirm={() => approve.mutate()}
-        pending={approve.isPending}
+        onConfirm={() => decide.mutate({ kind: "approve" })}
+        pending={decide.isPending}
       />
     </div>
   );

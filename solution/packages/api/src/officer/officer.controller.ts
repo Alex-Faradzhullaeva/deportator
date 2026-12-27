@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -17,8 +18,7 @@ import { type AuthUser } from "../auth/auth-user.js";
 import { CurrentUser } from "../auth/current-user.decorator.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { RolesGuard, Roles } from "../auth/roles.guard.js";
-import { RejectDto } from "./dto/reject.dto.js";
-import { RevisionRequestDto } from "./dto/revision-request.dto.js";
+import { DecisionDto } from "./dto/decision.dto.js";
 import { OfficerService } from "./officer.service.js";
 
 @Controller("officer/notifications")
@@ -76,41 +76,33 @@ export class OfficerController {
     return this.officerService.open(id, user.id);
   }
 
-  @Post(":id/revision-request")
-  sendForRevision(
-    @Param("id", ParseIntPipe) id: number,
-    @CurrentUser() user: AuthUser,
-    @Body() dto: RevisionRequestDto,
-  ) {
-    return this.officerService.sendForRevision(
-      id,
-      user.id,
-      dto.comment,
-      dto.docTypes ?? [],
-    );
-  }
-
-  @Post(":id/reject")
-  reject(
-    @Param("id", ParseIntPipe) id: number,
-    @CurrentUser() user: AuthUser,
-    @Body() dto: RejectDto,
-  ) {
-    return this.officerService.reject(id, user.id, dto.reason);
-  }
-
-  @Post(":id/approve")
+  @Post(":id/decisions")
   @UseInterceptors(
     FileFieldsInterceptor([{ name: "document", maxCount: 1 }], {
       limits: { fileSize: 10 * 1024 * 1024 },
     }),
   )
-  approve(
+  decide(
     @Param("id", ParseIntPipe) id: number,
     @CurrentUser() user: AuthUser,
+    @Body() dto: DecisionDto,
     @UploadedFiles() files: { document?: Express.Multer.File[] },
   ) {
     const document = files?.document?.[0];
-    return this.officerService.approve(id, user.id, document);
+    if (dto.decision === "revision") {
+      return this.officerService.sendForRevision(
+        id,
+        user.id,
+        dto.comment ?? "",
+        dto.docTypes ?? [],
+      );
+    }
+    if (dto.decision === "reject") {
+      return this.officerService.reject(id, user.id, dto.reason ?? "");
+    }
+    if (dto.decision === "approve") {
+      return this.officerService.approve(id, user.id, document);
+    }
+    throw new BadRequestException("Unknown decision");
   }
 }
