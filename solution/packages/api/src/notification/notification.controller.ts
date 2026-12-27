@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Post,
@@ -26,6 +28,7 @@ export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
 
   @Post("deadline-preview")
+  @HttpCode(HttpStatus.OK)
   deadlinePreview(@Body() dto: DeadlinePreviewDto) {
     return this.notificationService.deadlinePreview(dto);
   }

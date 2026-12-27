@@ -86,14 +86,16 @@ export class NotificationService {
     let openRequest: RevisionRequest | null = null;
     if (dto.notificationId !== undefined) {
       const found = await this.notifications.findById(dto.notificationId);
+      if (!found) {
+        throw new NotFoundException("Notification not found");
+      }
       if (
-        !found ||
-        (found.status !== NotificationStatus.Draft &&
-          found.status !== NotificationStatus.UnderRevision)
+        found.status !== NotificationStatus.Draft &&
+        found.status !== NotificationStatus.UnderRevision
       ) {
         throw new DomainError(
           "notification_not_submittable",
-          "Notification not found or has already been submitted",
+          "Notification has already been submitted",
         );
       }
       if (found.owner.id !== ownerId) {
