@@ -14,14 +14,14 @@ export class StatusHistoryEntry {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @ManyToOne(() => Notification, { onDelete: "CASCADE" })
+  @ManyToOne(() => Notification, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "notification_id" })
   notification!: Notification;
 
   @Column({ type: "enum", enum: NotificationStatus })
   status!: NotificationStatus;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { nullable: false })
   @JoinColumn({ name: "changed_by" })
   changedBy!: User;
 

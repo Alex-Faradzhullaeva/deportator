@@ -14,11 +14,11 @@ export class RevisionRequest {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @ManyToOne(() => Notification, { onDelete: "CASCADE" })
+  @ManyToOne(() => Notification, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "notification_id" })
   notification!: Notification;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { nullable: false })
   @JoinColumn({ name: "officer_id" })
   officer!: User;
 

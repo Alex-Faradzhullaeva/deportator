@@ -16,11 +16,11 @@ export class Notification {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @ManyToOne(() => User, { onDelete: "CASCADE" })
+  @ManyToOne(() => User, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "owner_id" })
   owner!: User;
 
-  @ManyToOne(() => DeadlineRule, { nullable: true, onDelete: "SET NULL" })
+  @ManyToOne(() => DeadlineRule, { nullable: false, onDelete: "RESTRICT" })
   @JoinColumn({ name: "deadline_rule_id" })
   rule!: DeadlineRule | null;
 
@@ -33,7 +33,7 @@ export class Notification {
   @Column({ type: "date" })
   foreignerBirthDate!: string;
 
-  @ManyToOne(() => Country)
+  @ManyToOne(() => Country, { nullable: false })
   @JoinColumn({ name: "citizenship_iso_code" })
   citizenship!: Country;
 

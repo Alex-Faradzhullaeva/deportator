@@ -13,7 +13,7 @@ export class Attachment {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @ManyToOne(() => Notification, { onDelete: "CASCADE" })
+  @ManyToOne(() => Notification, { nullable: false, onDelete: "CASCADE" })
   @JoinColumn({ name: "notification_id" })
   notification!: Notification;
 
