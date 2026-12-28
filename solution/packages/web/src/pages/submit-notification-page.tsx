@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ export function SubmitNotificationPage({
   revisionId?: number | undefined;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const session = getSession();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<NotificationFormData>(emptyNotificationForm);
@@ -92,8 +93,18 @@ export function SubmitNotificationPage({
       api<HistoryEntry[]>(`/notifications/${String(revisionId)}/history`),
   });
 
+  const draftNotification = useQuery({
+    queryKey: ["notification", draftId],
+    enabled: draftId !== undefined,
+    queryFn: () => api<NotificationView>(`/notifications/${String(draftId)}`),
+  });
+
+  const savedView = isRevision
+    ? revisionNotification.data
+    : draftNotification.data;
+
   useEffect(() => {
-    const view = revisionNotification.data;
+    const view = savedView;
     if (!view || (view.status !== "under_revision" && view.status !== "draft")) {
       return;
     }
@@ -110,7 +121,7 @@ export function SubmitNotificationPage({
       entryDate: view.entryDate,
       arrivalDate: view.arrivalDate,
     });
-  }, [revisionNotification.data]);
+  }, [savedView]);
 
   useEffect(() => {
     const entry = revisionHistory.data?.findLast(
@@ -208,10 +219,22 @@ export function SubmitNotificationPage({
     } catch (requestError) {
       if (
         requestError instanceof ApiError &&
-        requestError.notificationId !== undefined &&
-        !isRevision
+        requestError.notificationId !== undefined
       ) {
-        setDraftId(requestError.notificationId);
+        if (!isRevision) {
+          setDraftId(requestError.notificationId);
+        }
+        const persisted =
+          requestError.code === "documents_required" ||
+          requestError.code === "revision_documents_missing";
+        if (persisted) {
+          setFiles([]);
+          if (isRevision && revisionId !== undefined) {
+            void queryClient.invalidateQueries({
+              queryKey: ["notification", revisionId],
+            });
+          }
+        }
       }
       setSubmitError(errorMessage(requestError));
     } finally {
@@ -292,14 +315,12 @@ export function SubmitNotificationPage({
                 requiredDocLabel,
               )}
               existingDocuments={
-                isRevision
-                  ? (revisionNotification.data?.attachments ?? []).map(
-                      (attachment) => ({
-                        id: attachment.id,
-                        name: docTypeLabel(attachment.docType),
-                        uploadedAt: attachment.uploadedAt.slice(0, 10),
-                      }),
-                    )
+                savedView?.attachments?.length
+                  ? savedView.attachments.map((attachment) => ({
+                      id: attachment.id,
+                      name: docTypeLabel(attachment.docType),
+                      uploadedAt: attachment.uploadedAt.slice(0, 10),
+                    }))
                   : undefined
               }
               summaryItems={[
