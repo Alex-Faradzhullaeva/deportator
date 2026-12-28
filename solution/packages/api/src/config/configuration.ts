@@ -19,7 +19,13 @@ export interface AuthEnvironment {
   jwtSecret: string;
 }
 
+export interface DocTypeOption {
+  value: string;
+  label: string;
+}
+
 export interface DocumentsEnvironment {
+  docTypes: DocTypeOption[];
   requiredDocTypes: string[];
 }
 
@@ -30,6 +36,12 @@ export interface Environment {
   auth: AuthEnvironment;
   documents: DocumentsEnvironment;
 }
+
+const DOC_TYPES: DocTypeOption[] = [
+  { value: "passport", label: "Паспорт" },
+  { value: "migration_card", label: "Миграционная карта" },
+  { value: "other", label: "Иной документ" },
+];
 
 const REQUIRED_DOC_TYPES = ["passport", "migration_card"];
 
@@ -52,6 +64,13 @@ export const configuration = (): Environment => ({
     jwtSecret: process.env.JWT_SECRET ?? "portal-dev-secret",
   },
   documents: {
+    docTypes: process.env.DOC_TYPES
+      ? process.env.DOC_TYPES.split(",").map((item) => {
+          const [value, label] = item.split(":");
+          const docValue = (value ?? "").trim();
+          return { value: docValue, label: (label ?? docValue).trim() };
+        })
+      : DOC_TYPES,
     requiredDocTypes: process.env.REQUIRED_DOC_TYPES
       ? process.env.REQUIRED_DOC_TYPES.split(",").map((item) => item.trim())
       : REQUIRED_DOC_TYPES,

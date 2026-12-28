@@ -36,6 +36,7 @@ export class NotificationController {
   @Get("requirements")
   requirements() {
     return {
+      docTypes: this.notificationService.docTypes(),
       requiredDocTypes: this.notificationService.requiredDocTypes(),
     };
   }

@@ -32,16 +32,6 @@ import {
   type NotificationFormData,
 } from "@/lib/notification-form";
 
-const docTypes = [
-  { value: "passport", label: "Паспорт" },
-  { value: "migration_card", label: "Миграционная карта" },
-  { value: "other", label: "Иной документ" },
-];
-
-function requiredDocLabel(type: string): string {
-  return docTypes.find((item) => item.value === type)?.label ?? type;
-}
-
 interface WizardFile extends AttachedFile {
   file: File;
 }
@@ -78,8 +68,15 @@ export function SubmitNotificationPage({
   const requirements = useQuery({
     queryKey: ["notification-requirements"],
     queryFn: () =>
-      api<{ requiredDocTypes: string[] }>("/notifications/requirements"),
+      api<{
+        docTypes: Array<{ value: string; label: string }>;
+        requiredDocTypes: string[];
+      }>("/notifications/requirements"),
   });
+
+  const docTypes = requirements.data?.docTypes ?? [];
+  const requiredDocLabel = (type: string): string =>
+    docTypes.find((item) => item.value === type)?.label ?? type;
 
   const revisionNotification = useQuery({
     queryKey: ["notification", revisionId],

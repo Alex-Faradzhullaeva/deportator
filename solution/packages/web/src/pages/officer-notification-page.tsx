@@ -38,12 +38,6 @@ function statusStepLabel(status: string, repeated = false): string {
   }
 }
 
-const docTypeOptions = [
-  { value: "passport", label: "Паспорт" },
-  { value: "migration_card", label: "Миграционная карта" },
-  { value: "other", label: "Иной документ" },
-];
-
 type OfficerDecisionKind = "revision" | "reject" | "approve";
 
 function buildTimeline(
@@ -99,6 +93,13 @@ export function OfficerNotificationPage({ id }: { id: number }) {
     queryKey: ["officer-notification-history", id],
     queryFn: () =>
       api<HistoryEntry[]>(`/officer/notifications/${String(id)}/history`),
+  });
+  const docTypes = useQuery({
+    queryKey: ["reference-document-types"],
+    queryFn: () =>
+      api<{ docTypes: Array<{ value: string; label: string }> }>(
+        "/reference/document-types",
+      ),
   });
 
   const [revisionOpen, setRevisionOpen] = useState(false);
@@ -355,7 +356,7 @@ export function OfficerNotificationPage({ id }: { id: number }) {
       <RevisionRequestDialog
         comment={revisionComment}
         onCommentChange={setRevisionComment}
-        docTypes={docTypeOptions}
+        docTypes={docTypes.data?.docTypes ?? []}
         selectedDocTypes={requestedDocTypes}
         onDocTypeToggle={(docType) =>
           setRequestedDocTypes((previous) =>

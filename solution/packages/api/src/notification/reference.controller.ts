@@ -1,10 +1,16 @@
 import { Controller, Get } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { type Environment } from "../config/configuration.js";
 import { DeadlineBase, ForeignerCategory } from "../common/enums.js";
 import { DeadlineRuleRepository } from "./deadline-rule.repository.js";
 
 interface CountryDeadline {
   country: string;
   days: number;
+}
+
+export interface ReferenceDocumentTypesView {
+  docTypes: { value: string; label: string }[];
 }
 
 export interface ReferenceDeadlinesView {
@@ -14,7 +20,15 @@ export interface ReferenceDeadlinesView {
 
 @Controller("reference")
 export class ReferenceController {
-  constructor(private readonly rules: DeadlineRuleRepository) {}
+  constructor(
+    private readonly rules: DeadlineRuleRepository,
+    private readonly config: ConfigService<Environment, true>,
+  ) {}
+
+  @Get("document-types")
+  documentTypes(): ReferenceDocumentTypesView {
+    return { docTypes: this.config.get("documents").docTypes };
+  }
 
   @Get("deadlines")
   async deadlines(): Promise<ReferenceDeadlinesView> {

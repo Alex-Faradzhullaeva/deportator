@@ -63,6 +63,10 @@ export class NotificationService {
     return this.config.get("documents").requiredDocTypes;
   }
 
+  docTypes(): { value: string; label: string }[] {
+    return this.config.get("documents").docTypes;
+  }
+
   async deadlinePreview(dto: DeadlinePreviewDto): Promise<DeadlinePreviewView> {
     const { rule, deadlineDate } = await this.calculator.calculate(
       dto.citizenship,
