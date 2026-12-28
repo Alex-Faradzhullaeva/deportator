@@ -37,6 +37,7 @@ export interface NotificationView {
   deadlineDays: number | null;
   sentAt: Date | null;
   overdue: boolean;
+  requestedDocTypes?: string[] | null;
   attachments?: Array<{ id: number; docType: string; uploadedAt: Date }>;
 }
 
@@ -239,8 +240,13 @@ export class NotificationService {
     const notification = await this.loadOwned(ownerId, notificationId);
     const attachments =
       await this.notifications.findAttachments(notificationId);
+    const requestedDocTypes =
+      notification.status === NotificationStatus.UnderRevision
+        ? await this.openRequestDocTypes(notification.id)
+        : null;
     return {
       ...this.toView(notification),
+      requestedDocTypes,
       attachments: attachments.map((attachment) => ({
         id: attachment.id,
         docType: attachment.docType,
@@ -257,11 +263,49 @@ export class NotificationService {
   async history(ownerId: number, notificationId: number) {
     const notification = await this.loadOwned(ownerId, notificationId);
     const entries = await this.statusHistory.forNotification(notification.id);
+    const requests = await this.notifications.listRevisionRequests(
+      notification.id,
+    );
+    const underRevision = entries.filter(
+      (entry) => entry.status === NotificationStatus.UnderRevision,
+    );
+    const requestedByEntry = new Map<number, string[]>();
+    underRevision.forEach((entry, index) => {
+      const request = requests[index];
+      if (!request?.requestedDocTypes) {
+        return;
+      }
+      try {
+        requestedByEntry.set(
+          entry.id,
+          JSON.parse(request.requestedDocTypes) as string[],
+        );
+      } catch {
+        requestedByEntry.set(entry.id, []);
+      }
+    });
     return entries.map((entry) => ({
       status: entry.status,
       changedAt: entry.changedAt,
       comment: entry.comment,
+      requestedDocTypes: requestedByEntry.get(entry.id) ?? null,
     }));
+  }
+
+  private async openRequestDocTypes(
+    notificationId: number,
+  ): Promise<string[] | null> {
+    const request = await this.notifications.findOpenRevisionRequest(
+      notificationId,
+    );
+    if (!request?.requestedDocTypes) {
+      return null;
+    }
+    try {
+      return JSON.parse(request.requestedDocTypes) as string[];
+    } catch {
+      return [];
+    }
   }
 
   private async loadOwned(

@@ -146,6 +146,13 @@ export class NotificationRepository {
     });
   }
 
+  listRevisionRequests(notificationId: number): Promise<RevisionRequest[]> {
+    return this.revisionRequests.find({
+      where: { notification: { id: notificationId } },
+      order: { id: "ASC" },
+    });
+  }
+
   async saveRevisionRequest(
     request: RevisionRequest,
     manager?: EntityManager,

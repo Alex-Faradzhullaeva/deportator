@@ -22,6 +22,7 @@ export interface NotificationView {
   deadlineDays: number | null;
   sentAt: string | null;
   overdue: boolean;
+  requestedDocTypes?: string[] | null;
   attachments?: Array<{ id: number; docType: string; uploadedAt: string }>;
 }
 
@@ -33,6 +34,7 @@ export interface HistoryEntry {
   status: PortalStatus;
   changedAt: string;
   comment: string | null;
+  requestedDocTypes?: string[] | null;
 }
 
 export interface DeadlinePreview {

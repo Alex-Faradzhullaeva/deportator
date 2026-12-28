@@ -65,6 +65,7 @@ export function SubmitNotificationPage({
   const [revisionComment, setRevisionComment] = useState<string | undefined>(
     undefined,
   );
+  const [requestedDocTypes, setRequestedDocTypes] = useState<string[]>([]);
   const [draftId, setDraftId] = useState<number | undefined>(undefined);
 
   const isRevision = revisionId !== undefined;
@@ -115,11 +116,14 @@ export function SubmitNotificationPage({
   }, [revisionNotification.data]);
 
   useEffect(() => {
-    const comment = revisionHistory.data?.findLast(
-      (entry) => entry.status === "under_revision" && entry.comment,
-    )?.comment;
-    if (comment) {
-      setRevisionComment(comment);
+    const entry = revisionHistory.data?.findLast(
+      (item) =>
+        item.status === "under_revision" &&
+        (item.comment || (item.requestedDocTypes?.length ?? 0) > 0),
+    );
+    if (entry) {
+      setRevisionComment(entry.comment ?? undefined);
+      setRequestedDocTypes(entry.requestedDocTypes ?? []);
     }
   }, [revisionHistory.data]);
 
@@ -227,11 +231,18 @@ export function SubmitNotificationPage({
     <div className="min-h-screen bg-background">
       {session && <Header user={headerUser(session)} onLogout={logout} />}
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
-        {isRevision && revisionComment && (
+        {isRevision && (revisionComment || requestedDocTypes.length > 0) && (
           <NoticeBanner
             tone="warning"
             title="Госслужащий вернул заявление на доработку"
-            description={revisionComment}
+            description={[
+              revisionComment,
+              requestedDocTypes.length > 0
+                ? `Дослать документы: ${requestedDocTypes.map(requiredDocLabel).join(", ")}`
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           />
         )}
         <div className="rounded-2xl bg-white px-8 py-5 shadow-sm">
