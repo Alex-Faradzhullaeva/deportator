@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { InjectDataSource } from "@nestjs/typeorm";
+import { DataSource } from "typeorm";
 import { type Environment } from "../config/configuration.js";
 import { NotificationStatus, DeadlineBase } from "../common/enums.js";
 import { Notification } from "../database/entities/notification.entity.js";
@@ -52,6 +54,8 @@ export class NotificationService {
     private readonly calculator: DeadlineCalculator,
     private readonly storage: FileStorage,
     private readonly config: ConfigService<Environment, true>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   requiredDocTypes(): string[] {
@@ -203,21 +207,29 @@ export class NotificationService {
         );
       }
     }
-    if (openRequest) {
-      notification.resubmit(now);
-      openRequest.resolve();
-      await this.notifications.saveRevisionRequest(openRequest);
-    } else {
-      notification.submit(now);
-    }
-    const submitted = await this.notifications.save(notification);
-    await this.statusHistory.add(submitted.id, submitted.status, ownerId);
-    return {
-      notificationId: submitted.id,
-      status: submitted.status,
-      deadlineDate: submitted.deadlineDate,
-      overdue: isOverdue(submitted),
-    };
+    return this.dataSource.transaction(async (manager) => {
+      if (openRequest) {
+        notification.resubmit(now);
+        openRequest.resolve();
+        await this.notifications.saveRevisionRequest(openRequest, manager);
+      } else {
+        notification.submit(now);
+      }
+      const submitted = await this.notifications.save(notification, manager);
+      await this.statusHistory.add(
+        submitted.id,
+        submitted.status,
+        ownerId,
+        undefined,
+        manager,
+      );
+      return {
+        notificationId: submitted.id,
+        status: submitted.status,
+        deadlineDate: submitted.deadlineDate,
+        overdue: isOverdue(submitted),
+      };
+    });
   }
 
   async get(
