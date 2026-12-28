@@ -120,6 +120,12 @@ export class OfficerService {
           "Only a notification under review can be returned for revision",
         );
       }
+      if (comment.length === 0 && requestedDocTypes.length === 0) {
+        throw new DomainError(
+          "revision_request_empty",
+          "Revision request requires a comment or requested documents",
+        );
+      }
       const request = new RevisionRequest();
       request.notification = notification;
       request.officer = { id: officerId } as RevisionRequest["officer"];
