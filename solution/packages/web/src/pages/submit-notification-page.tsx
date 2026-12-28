@@ -145,13 +145,6 @@ export function SubmitNotificationPage({
     if (!form.address) errors.address = "Укажите адрес жилого помещения";
     if (!form.entryDate) errors.entryDate = "Укажите дату въезда";
     if (!form.arrivalDate) errors.arrivalDate = "Укажите дату вселения";
-    if (
-      form.entryDate &&
-      form.arrivalDate &&
-      form.arrivalDate < form.entryDate
-    ) {
-      errors.arrivalDate = "Дата вселения не может быть раньше даты въезда";
-    }
     setStayErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
