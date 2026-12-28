@@ -137,6 +137,13 @@ export class NotificationService {
     notification.setDeadline(rule, deadlineDate);
 
     const saved = await this.notifications.save(notification);
+    if (files.some((file) => file.size === 0)) {
+      throw new DomainError(
+        "empty_file",
+        "Attached files must not be empty",
+        { notificationId: saved.id },
+      );
+    }
     const now = new Date();
     const uploaded: Array<{
       fileKey: string;
