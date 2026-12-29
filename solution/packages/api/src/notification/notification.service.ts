@@ -1,8 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import {
-  ForbiddenException,
-  NotFoundException,
-} from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
@@ -91,67 +88,76 @@ export class NotificationService {
   }> {
     const docTypes = this.parseDocTypes(dto.docTypes, files.length);
 
-    let notification: Notification;
-    let openRequest: RevisionRequest | null = null;
-    if (dto.notificationId !== undefined) {
-      const found = await this.notifications.findById(dto.notificationId);
-      if (!found) {
-        throw new NotFoundException("Notification not found");
-      }
-      if (
-        found.status !== NotificationStatus.Draft &&
-        found.status !== NotificationStatus.UnderRevision
-      ) {
-        throw new NotFoundException(
-          "Notification not found or has already been submitted",
+    const { notification, openRequest } = await this.dataSource.transaction(
+      async (manager) => {
+        let notification: Notification;
+        let openRequest: RevisionRequest | null = null;
+        if (dto.notificationId !== undefined) {
+          const found = await this.notifications.findByIdForUpdate(
+            dto.notificationId,
+            manager,
+          );
+          if (!found) {
+            throw new NotFoundException("Notification not found");
+          }
+          if (
+            found.status !== NotificationStatus.Draft &&
+            found.status !== NotificationStatus.UnderRevision
+          ) {
+            throw new NotFoundException(
+              "Notification not found or has already been submitted",
+            );
+          }
+          if (found.owner.id !== ownerId) {
+            throw new ForbiddenException("No access to this notification");
+          }
+          notification = found;
+          if (found.status === NotificationStatus.UnderRevision) {
+            openRequest = await this.notifications.findOpenRevisionRequest(
+              found.id,
+            );
+          }
+        } else {
+          notification = new Notification();
+          notification.status = NotificationStatus.Draft;
+          notification.sentAt = null;
+          notification.deadlineDate = null;
+          notification.rule = null;
+        }
+
+        notification.owner = { id: ownerId } as Notification["owner"];
+        notification.update({
+          foreignerLastName: dto.foreignerLastName,
+          foreignerFirstName: dto.foreignerFirstName,
+          foreignerBirthDate: dto.foreignerBirthDate,
+          citizenshipIsoCode: dto.citizenship,
+          category: dto.category,
+          wasRegistered: dto.wasRegistered,
+          placeChanged: dto.placeChanged,
+          propertyAddress: dto.propertyAddress,
+          entryDate: dto.entryDate,
+          arrivalDate: dto.arrivalDate,
+        });
+
+        const { rule, deadlineDate } = await this.calculator.calculate(
+          dto.citizenship,
+          dto.category,
+          dto.wasRegistered,
+          dto.placeChanged,
+          dto.entryDate,
+          dto.arrivalDate,
         );
-      }
-      if (found.owner.id !== ownerId) {
-        throw new ForbiddenException("No access to this notification");
-      }
-      notification = found;
-      if (found.status === NotificationStatus.UnderRevision) {
-        openRequest = await this.notifications.findOpenRevisionRequest(found.id);
-      }
-    } else {
-      notification = new Notification();
-      notification.status = NotificationStatus.Draft;
-      notification.sentAt = null;
-      notification.deadlineDate = null;
-      notification.rule = null;
-    }
+        notification.setDeadline(rule, deadlineDate);
 
-    notification.owner = { id: ownerId } as Notification["owner"];
-    notification.update({
-      foreignerLastName: dto.foreignerLastName,
-      foreignerFirstName: dto.foreignerFirstName,
-      foreignerBirthDate: dto.foreignerBirthDate,
-      citizenshipIsoCode: dto.citizenship,
-      category: dto.category,
-      wasRegistered: dto.wasRegistered,
-      placeChanged: dto.placeChanged,
-      propertyAddress: dto.propertyAddress,
-      entryDate: dto.entryDate,
-      arrivalDate: dto.arrivalDate,
-    });
-
-    const { rule, deadlineDate } = await this.calculator.calculate(
-      dto.citizenship,
-      dto.category,
-      dto.wasRegistered,
-      dto.placeChanged,
-      dto.entryDate,
-      dto.arrivalDate,
+        await this.notifications.save(notification, manager);
+        return { notification, openRequest };
+      },
     );
-    notification.setDeadline(rule, deadlineDate);
-
-    const saved = await this.notifications.save(notification);
+    const savedStatus = notification.status;
     if (files.some((file) => file.size === 0)) {
-      throw new DomainError(
-        "empty_file",
-        "Attached files must not be empty",
-        { notificationId: saved.id },
-      );
+      throw new DomainError("empty_file", "Attached files must not be empty", {
+        notificationId: notification.id,
+      });
     }
     const now = new Date();
     const uploaded: Array<{
@@ -163,12 +169,16 @@ export class NotificationService {
       for (const [index, file] of files.entries()) {
         const fileKey = await this.storage.upload(file);
         const attachmentId = await this.notifications.addAttachment(
-          saved.id,
+          notification.id,
           docTypes[index] ?? "document",
           fileKey,
           openRequest?.id ?? null,
         );
-        uploaded.push({ fileKey, docType: docTypes[index] ?? "document", attachmentId });
+        uploaded.push({
+          fileKey,
+          docType: docTypes[index] ?? "document",
+          attachmentId,
+        });
       }
     } catch {
       await this.notifications.removeAttachments(
@@ -178,11 +188,13 @@ export class NotificationService {
       throw new DomainError(
         "file_upload_failed",
         "File upload failed, the notification stays in its saved status",
-        { notificationId: saved.id },
+        { notificationId: notification.id },
       );
     }
 
-    const attachments = await this.notifications.findAttachments(saved.id);
+    const attachments = await this.notifications.findAttachments(
+      notification.id,
+    );
     const present = new Set(attachments.map((item) => item.docType));
     const missing = this.requiredDocTypes().filter(
       (type) => !present.has(type),
@@ -191,50 +203,70 @@ export class NotificationService {
       throw new DomainError(
         "documents_required",
         `Required document copies are missing: ${missing.join(", ")}`,
-        { notificationId: saved.id },
+        { notificationId: notification.id },
       );
     }
     if (openRequest) {
       const requested = openRequest.requestedDocTypes
         ? (JSON.parse(openRequest.requestedDocTypes) as string[])
         : [];
-      const requestAttachments = await this.notifications.listRequestAttachments(
-        saved.id,
-        openRequest.id,
-      );
+      const requestAttachments =
+        await this.notifications.listRequestAttachments(
+          notification.id,
+          openRequest.id,
+        );
       const sentNow = new Set(requestAttachments.map((item) => item.docType));
       const notSent = requested.filter((type) => !sentNow.has(type));
       if (notSent.length > 0) {
         throw new DomainError(
           "revision_documents_missing",
           `Requested documents are still missing: ${notSent.join(", ")}`,
-          { notificationId: saved.id },
+          { notificationId: notification.id },
         );
       }
     }
-    return this.dataSource.transaction(async (manager) => {
-      if (openRequest) {
-        notification.resubmit(now);
-        openRequest.resolve();
-        await this.notifications.saveRevisionRequest(openRequest, manager);
-      } else {
-        notification.submit(now);
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const current = await this.notifications.findByIdForUpdate(
+          notification.id,
+          manager,
+        );
+        if (!current || current.status !== savedStatus) {
+          throw new NotFoundException(
+            "Notification not found or has already been submitted",
+          );
+        }
+        if (openRequest) {
+          notification.resubmit(now);
+          openRequest.resolve();
+          await this.notifications.saveRevisionRequest(openRequest, manager);
+        } else {
+          notification.submit(now);
+        }
+        const submitted = await this.notifications.save(notification, manager);
+        await this.statusHistory.add(
+          submitted.id,
+          submitted.status,
+          ownerId,
+          undefined,
+          manager,
+        );
+        return {
+          notificationId: submitted.id,
+          status: submitted.status,
+          deadlineDate: submitted.deadlineDate,
+          overdue: isOverdue(submitted),
+        };
+      });
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        await this.notifications.removeAttachments(
+          uploaded.map((upload) => upload.attachmentId),
+        );
+        await this.storage.remove(uploaded.map((upload) => upload.fileKey));
       }
-      const submitted = await this.notifications.save(notification, manager);
-      await this.statusHistory.add(
-        submitted.id,
-        submitted.status,
-        ownerId,
-        undefined,
-        manager,
-      );
-      return {
-        notificationId: submitted.id,
-        status: submitted.status,
-        deadlineDate: submitted.deadlineDate,
-        overdue: isOverdue(submitted),
-      };
-    });
+      throw error;
+    }
   }
 
   async get(
@@ -299,9 +331,8 @@ export class NotificationService {
   private async openRequestDocTypes(
     notificationId: number,
   ): Promise<string[] | null> {
-    const request = await this.notifications.findOpenRevisionRequest(
-      notificationId,
-    );
+    const request =
+      await this.notifications.findOpenRevisionRequest(notificationId);
     if (!request?.requestedDocTypes) {
       return null;
     }
