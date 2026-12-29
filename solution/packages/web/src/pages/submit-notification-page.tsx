@@ -105,7 +105,10 @@ export function SubmitNotificationPage({
 
   useEffect(() => {
     const view = savedView;
-    if (!view || (view.status !== "under_revision" && view.status !== "draft")) {
+    if (
+      !view ||
+      (view.status !== "under_revision" && view.status !== "draft")
+    ) {
       return;
     }
     setForm({
@@ -125,9 +128,7 @@ export function SubmitNotificationPage({
 
   useEffect(() => {
     const entry = revisionHistory.data?.findLast(
-      (item) =>
-        item.status === "under_revision" &&
-        (item.comment || (item.requestedDocTypes?.length ?? 0) > 0),
+      (item) => item.status === "under_revision",
     );
     if (entry) {
       setRevisionComment(entry.comment ?? undefined);
@@ -202,9 +203,7 @@ export function SubmitNotificationPage({
       formData.append("entryDate", form.entryDate);
       formData.append("arrivalDate", form.arrivalDate);
       formData.append("docTypes", JSON.stringify(files.map((f) => f.docType)));
-      const continuationId = isRevision
-        ? revisionId
-        : (draftId ?? undefined);
+      const continuationId = isRevision ? revisionId : (draftId ?? undefined);
       if (continuationId !== undefined) {
         formData.append("notificationId", String(continuationId));
       }

@@ -152,9 +152,17 @@ export function NotificationDetailPage({ id }: { id: number }) {
     }),
   );
 
-  const revisionComment = entries.findLast(
-    (entry) => entry.status === "under_revision" && entry.comment,
-  )?.comment;
+  const revisionEntry = entries.findLast(
+    (entry) => entry.status === "under_revision",
+  );
+  const revisionDescription = [
+    revisionEntry?.comment,
+    (revisionEntry?.requestedDocTypes?.length ?? 0) > 0
+      ? `Дослать документы: ${(revisionEntry?.requestedDocTypes ?? []).map(docTypeLabel).join(", ")}`
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const rejectReason = entries.findLast(
     (entry) => entry.status === "rejected",
   )?.comment;
@@ -206,11 +214,11 @@ export function NotificationDetailPage({ id }: { id: number }) {
           </h1>
           <StatusBadge status={data.status} />
         </div>
-        {data.status === "under_revision" && revisionComment && (
+        {data.status === "under_revision" && revisionEntry && (
           <NoticeBanner
             tone="warning"
             title="Госслужащий вернул заявление на доработку"
-            description={revisionComment}
+            description={revisionDescription || undefined}
           />
         )}
         {data.status === "rejected" && (
