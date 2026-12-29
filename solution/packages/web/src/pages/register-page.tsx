@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Wordmark } from "@/components/ui/wordmark";
-import { RegisterDetailsForm, type RegisterDetails } from "@/components/forms/register-details-form";
+import {
+  RegisterDetailsForm,
+  type RegisterDetails,
+} from "@/components/forms/register-details-form";
 import { RegisterCodeForm } from "@/components/forms/register-code-form";
 import { api, ApiError } from "@/lib/api";
 import { setSession, type Session } from "@/lib/auth";
@@ -31,7 +34,7 @@ export function RegisterPage() {
 
   const register = useMutation({
     mutationFn: () =>
-      api("/auth/register", {
+      api("/auth/registrations", {
         body: {
           phone: form.phone,
           lastName: form.lastName,
@@ -58,7 +61,7 @@ export function RegisterPage() {
 
   const confirm = useMutation({
     mutationFn: () =>
-      api("/auth/confirm", { body: { phone: form.phone, code } }),
+      api("/auth/phone-confirmations", { body: { phone: form.phone, code } }),
     onSuccess: async () => {
       try {
         await api("/auth/login/code", { body: { phone: form.phone } });

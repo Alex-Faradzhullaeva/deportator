@@ -56,7 +56,7 @@ export class OfficerController {
     return this.officerService.getHistory(id);
   }
 
-  @Get(":id/attachments/:attachmentId/download")
+  @Get(":id/attachments/:attachmentId/content")
   async downloadAttachment(
     @Param("id", ParseIntPipe) id: number,
     @Param("attachmentId", ParseIntPipe) attachmentId: number,

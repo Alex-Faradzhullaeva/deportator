@@ -319,7 +319,7 @@ export function OfficerNotificationPage({ id }: { id: number }) {
             items={attachments}
             onDownload={(attachmentId) =>
               void downloadFile(
-                `/officer/notifications/${String(data.id)}/attachments/${String(attachmentId)}/download`,
+                `/officer/notifications/${String(data.id)}/attachments/${String(attachmentId)}/content`,
                 `document-${attachmentId}`,
               ).catch((error) => setActionError(errorMessage(error)))
             }
@@ -381,7 +381,9 @@ export function OfficerNotificationPage({ id }: { id: number }) {
         onReasonChange={setRejectReason}
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
-        onConfirm={() => decide.mutate({ kind: "reject", reason: rejectReason })}
+        onConfirm={() =>
+          decide.mutate({ kind: "reject", reason: rejectReason })
+        }
         pending={decide.isPending}
       />
       <ApproveDialog

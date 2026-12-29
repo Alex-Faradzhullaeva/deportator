@@ -19,12 +19,12 @@ import { JwtAuthGuard } from "./jwt-auth.guard.js";
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post("register")
+  @Post("registrations")
   register(@Body() dto: RegisterDto) {
     return this.authService.startRegistration(dto);
   }
 
-  @Post("confirm")
+  @Post("phone-confirmations")
   @HttpCode(200)
   confirm(@Body() dto: ConfirmPhoneDto) {
     return this.authService.confirmPhone(dto.phone, dto.code);
