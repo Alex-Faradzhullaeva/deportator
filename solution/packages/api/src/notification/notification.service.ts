@@ -160,31 +160,24 @@ export class NotificationService {
       });
     }
     const now = new Date();
-    const uploaded: Array<{
-      fileKey: string;
-      docType: string;
-      attachmentId: number;
-    }> = [];
+    const fileKeys: string[] = [];
+    const attachmentIds: number[] = [];
     try {
       for (const [index, file] of files.entries()) {
         const fileKey = await this.storage.upload(file);
-        const attachmentId = await this.notifications.addAttachment(
-          notification.id,
-          docTypes[index] ?? "document",
-          fileKey,
-          openRequest?.id ?? null,
+        fileKeys.push(fileKey);
+        attachmentIds.push(
+          await this.notifications.addAttachment(
+            notification.id,
+            docTypes[index] ?? "document",
+            fileKey,
+            openRequest?.id ?? null,
+          ),
         );
-        uploaded.push({
-          fileKey,
-          docType: docTypes[index] ?? "document",
-          attachmentId,
-        });
       }
     } catch {
-      await this.notifications.removeAttachments(
-        uploaded.map((upload) => upload.attachmentId),
-      );
-      await this.storage.remove(uploaded.map((upload) => upload.fileKey));
+      await this.notifications.removeAttachments(attachmentIds);
+      await this.storage.remove(fileKeys);
       throw new DomainError(
         "file_upload_failed",
         "File upload failed, the notification stays in its saved status",
@@ -260,10 +253,8 @@ export class NotificationService {
       });
     } catch (error) {
       if (error instanceof NotFoundException) {
-        await this.notifications.removeAttachments(
-          uploaded.map((upload) => upload.attachmentId),
-        );
-        await this.storage.remove(uploaded.map((upload) => upload.fileKey));
+        await this.notifications.removeAttachments(attachmentIds);
+        await this.storage.remove(fileKeys);
       }
       throw error;
     }
