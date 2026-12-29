@@ -161,6 +161,7 @@ classDiagram
     class FileStorage {
         +upload(file) fileKey
         +download(fileKey) file
+        +remove(fileKeys)
     }
 
     class UserRepository {
@@ -177,7 +178,8 @@ classDiagram
     class NotificationRepository {
         +save(notification) notificationId
         +findById(notificationId) Notification
-        +addAttachment(notificationId, docType, fileKey, revisionRequestId)
+        +addAttachment(notificationId, docType, fileKey, revisionRequestId) attachmentId
+        +removeAttachments(attachmentIds)
         +addRevisionRequest(notificationId, request)
         +findAttachments(notificationId) List~Attachment~
         +findOpenRevisionRequest(notificationId) RevisionRequest
@@ -237,3 +239,4 @@ classDiagram
 - Сотрудник берёт уведомления через **OfficerController**.queue (очередь общая для всех сотрудников): OfficerService выбирает их через findByStatus по статусам "отправлено" и "на рассмотрении", дальше сотрудник открывает нужное (open). Если уведомление было в статусе "отправлено", open вызывает у него startReview(), оно переходит в "на рассмотрении", и это пишется в историю через StatusHistoryRepository.add. Сотрудник получает данные уведомления и список вложений через findAttachments, а сами файлы скачивает из S3 через FileStorage.download(fileKey), после этого выносит решение. OfficerController, как и NotificationController, сначала проверяет роль, только с ролью officer запрос идёт дальше.
 - В **StatusHistoryRepository.add** передаётся comment. Когда сотрудник отказывает или отправляет на доработку, OfficerService пишет туда причину отказа или комментарий доработки, и они попадают в StatusHistoryEntry.comment, где их видит собственник в истории. Для остальных статусов comment пустой.
 - Файлы, досланные по запросу на доработку, сохраняются через addAttachment с revisionRequestId открытого запроса, при первой подаче он пустой.
+- Если при подаче загрузка какого-то файла упала, NotificationService откатывает эту подачу, как на диаграмме последовательностей: удаляет уже добавленные вложения через NotificationRepository.removeAttachments (по id, которые вернул addAttachment) и уже загруженные файлы из S3 через FileStorage.remove. Поэтому при повторной подаче вложения не дублируются.
