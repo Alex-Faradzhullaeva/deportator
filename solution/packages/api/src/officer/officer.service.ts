@@ -84,7 +84,7 @@ export class OfficerService {
         notificationId,
         manager,
       );
-      if (!notification) {
+      if (!notification || notification.status === NotificationStatus.Draft) {
         throw new NotFoundException("Notification not found");
       }
       notification.startReview();
@@ -246,8 +246,9 @@ export class OfficerService {
     notificationId: number,
     attachmentId: number,
   ): Promise<StoredFile> {
+    const notification = await this.load(notificationId);
     const attachment = await this.notifications.findAttachment(
-      notificationId,
+      notification.id,
       attachmentId,
     );
     if (!attachment) {
@@ -262,7 +263,7 @@ export class OfficerService {
 
   private async load(notificationId: number) {
     const notification = await this.notifications.findById(notificationId);
-    if (!notification) {
+    if (!notification || notification.status === NotificationStatus.Draft) {
       throw new NotFoundException("Notification not found");
     }
     return notification;
