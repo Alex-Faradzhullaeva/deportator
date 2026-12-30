@@ -20,6 +20,7 @@ const codeMessages: Record<string, string> = {
   revision_already_resolved: "Заявление уже рассмотрено",
   document_file_required: "Приложите файл документа",
   document_not_ready: "Документ о постановке на учёт ещё не готов",
+  unknown_doc_type: "Выбран неизвестный тип документа",
 };
 
 const statusMessages: Record<number, string> = {

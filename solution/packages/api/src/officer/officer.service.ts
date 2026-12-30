@@ -1,7 +1,9 @@
 import { extname } from "node:path";
 import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { InjectDataSource } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
+import { type Environment } from "../config/configuration.js";
 import { NotificationStatus } from "../common/enums.js";
 import { RegistrationDocument } from "../database/entities/registration-document.entity.js";
 import { RevisionRequest } from "../database/entities/revision-request.entity.js";
@@ -45,6 +47,7 @@ export class OfficerService {
     private readonly notifications: NotificationRepository,
     private readonly history: StatusHistoryRepository,
     private readonly storage: FileStorage,
+    private readonly config: ConfigService<Environment, true>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -106,6 +109,18 @@ export class OfficerService {
     comment: string,
     requestedDocTypes: string[],
   ) {
+    const known = new Set(
+      this.config
+        .get("documents", { infer: true })
+        .docTypes.map((item) => item.value),
+    );
+    const unknown = requestedDocTypes.filter((type) => !known.has(type));
+    if (unknown.length > 0) {
+      throw new DomainError(
+        "unknown_doc_type",
+        `Unknown document types: ${unknown.join(", ")}`,
+      );
+    }
     return this.dataSource.transaction(async (manager) => {
       const notification = await this.notifications.findByIdForUpdate(
         notificationId,
