@@ -11,6 +11,7 @@ import {
 import { ForeignerCategory } from "../../common/enums.js";
 import { IsNotBeforeEntryDate } from "./date-order.constraint.js";
 import { IsCalendarDate } from "./calendar-date.constraint.js";
+import { toBoolean } from "./to-boolean.js";
 
 export class SubmitNotificationDto {
   @IsString()
@@ -31,11 +32,11 @@ export class SubmitNotificationDto {
   @IsIn(Object.values(ForeignerCategory))
   category!: ForeignerCategory;
 
-  @Transform(({ value }) => value === "true" || value === true)
+  @Transform(toBoolean)
   @IsBoolean()
   wasRegistered!: boolean;
 
-  @Transform(({ value }) => value === "true" || value === true)
+  @Transform(toBoolean)
   @IsBoolean()
   placeChanged!: boolean;
 
