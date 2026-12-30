@@ -97,11 +97,16 @@ export class NotificationRepository {
     });
   }
 
-  async removeAttachments(attachmentIds: number[]): Promise<void> {
+  async removeAttachments(
+    attachmentIds: number[],
+    manager?: EntityManager,
+  ): Promise<void> {
     if (attachmentIds.length === 0) {
       return;
     }
-    await this.attachments.delete(attachmentIds);
+    await (manager?.getRepository(Attachment) ?? this.attachments).delete(
+      attachmentIds,
+    );
   }
 
   findAttachment(

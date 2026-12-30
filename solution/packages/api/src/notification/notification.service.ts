@@ -161,65 +161,9 @@ export class NotificationService {
     }
     const now = new Date();
     const fileKeys: string[] = [];
-    const attachmentIds: number[] = [];
+    let result;
     try {
-      for (const [index, file] of files.entries()) {
-        const fileKey = await this.storage.upload(file);
-        fileKeys.push(fileKey);
-        attachmentIds.push(
-          await this.notifications.addAttachment(
-            notification.id,
-            docTypes[index] ?? "document",
-            fileKey,
-            openRequest?.id ?? null,
-          ),
-        );
-      }
-    } catch {
-      await this.notifications.removeAttachments(attachmentIds);
-      await this.storage.remove(fileKeys);
-      throw new DomainError(
-        "file_upload_failed",
-        "File upload failed, the notification stays in its saved status",
-        { notificationId: notification.id },
-      );
-    }
-
-    const attachments = await this.notifications.findAttachments(
-      notification.id,
-    );
-    const present = new Set(attachments.map((item) => item.docType));
-    const missing = this.requiredDocTypes().filter(
-      (type) => !present.has(type),
-    );
-    if (missing.length > 0) {
-      throw new DomainError(
-        "documents_required",
-        `Required document copies are missing: ${missing.join(", ")}`,
-        { notificationId: notification.id },
-      );
-    }
-    if (openRequest) {
-      const requested = openRequest.requestedDocTypes
-        ? (JSON.parse(openRequest.requestedDocTypes) as string[])
-        : [];
-      const requestAttachments =
-        await this.notifications.listRequestAttachments(
-          notification.id,
-          openRequest.id,
-        );
-      const sentNow = new Set(requestAttachments.map((item) => item.docType));
-      const notSent = requested.filter((type) => !sentNow.has(type));
-      if (notSent.length > 0) {
-        throw new DomainError(
-          "revision_documents_missing",
-          `Requested documents are still missing: ${notSent.join(", ")}`,
-          { notificationId: notification.id },
-        );
-      }
-    }
-    try {
-      return await this.dataSource.transaction(async (manager) => {
+      result = await this.dataSource.transaction(async (manager) => {
         const current = await this.notifications.findByIdForUpdate(
           notification.id,
           manager,
@@ -229,7 +173,68 @@ export class NotificationService {
             "Notification not found or has already been submitted",
           );
         }
+
+        const attachmentIds: number[] = [];
+        for (const [index, file] of files.entries()) {
+          let fileKey: string;
+          try {
+            fileKey = await this.storage.upload(file);
+          } catch {
+            await this.notifications.removeAttachments(attachmentIds, manager);
+            throw new DomainError(
+              "file_upload_failed",
+              "File upload failed, the notification stays in its saved status",
+              { notificationId: notification.id },
+            );
+          }
+          fileKeys.push(fileKey);
+          attachmentIds.push(
+            await this.notifications.addAttachment(
+              notification.id,
+              docTypes[index] ?? "document",
+              fileKey,
+              openRequest?.id ?? null,
+              manager,
+            ),
+          );
+        }
+
+        const attachments = await this.notifications.findAttachments(
+          notification.id,
+          manager,
+        );
+        const present = new Set(attachments.map((item) => item.docType));
+        const missing = this.requiredDocTypes().filter(
+          (type) => !present.has(type),
+        );
+        if (missing.length > 0) {
+          return new DomainError(
+            "documents_required",
+            `Required document copies are missing: ${missing.join(", ")}`,
+            { notificationId: notification.id },
+          );
+        }
         if (openRequest) {
+          const requested = openRequest.requestedDocTypes
+            ? (JSON.parse(openRequest.requestedDocTypes) as string[])
+            : [];
+          const requestAttachments =
+            await this.notifications.listRequestAttachments(
+              notification.id,
+              openRequest.id,
+              manager,
+            );
+          const sentNow = new Set(
+            requestAttachments.map((item) => item.docType),
+          );
+          const notSent = requested.filter((type) => !sentNow.has(type));
+          if (notSent.length > 0) {
+            return new DomainError(
+              "revision_documents_missing",
+              `Requested documents are still missing: ${notSent.join(", ")}`,
+              { notificationId: notification.id },
+            );
+          }
           notification.resubmit(now);
           openRequest.resolve();
           await this.notifications.saveRevisionRequest(openRequest, manager);
@@ -252,12 +257,13 @@ export class NotificationService {
         };
       });
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        await this.notifications.removeAttachments(attachmentIds);
-        await this.storage.remove(fileKeys);
-      }
+      await this.storage.remove(fileKeys);
       throw error;
     }
+    if (result instanceof DomainError) {
+      throw result;
+    }
+    return result;
   }
 
   async get(
