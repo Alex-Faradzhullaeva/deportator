@@ -41,29 +41,26 @@ export function RegisterDetailsForm({
       className={cn("w-96 rounded-2xl bg-white p-8 shadow-sm", className)}
     >
       <div className="flex flex-col gap-5">
-        <Field label="Фамилия" error={error && !value.lastName ? error : undefined}>
+        <Field
+          label="Фамилия"
+          error={error && !value.lastName ? error : undefined}
+        >
           <Input
             value={value.lastName}
-            onChange={(event) =>
-              onChange({ lastName: event.target.value })
-            }
+            onChange={(event) => onChange({ lastName: event.target.value })}
             autoFocus
           />
         </Field>
         <Field label="Имя">
           <Input
             value={value.firstName}
-            onChange={(event) =>
-              onChange({ firstName: event.target.value })
-            }
+            onChange={(event) => onChange({ firstName: event.target.value })}
           />
         </Field>
         <Field label="Отчество">
           <Input
             value={value.middleName}
-            onChange={(event) =>
-              onChange({ middleName: event.target.value })
-            }
+            onChange={(event) => onChange({ middleName: event.target.value })}
             placeholder="При наличии"
           />
         </Field>

@@ -1,11 +1,5 @@
 import { Transform } from "class-transformer";
-import {
-  IsArray,
-  IsIn,
-  IsOptional,
-  IsString,
-  Length,
-} from "class-validator";
+import { IsArray, IsIn, IsOptional, IsString, Length } from "class-validator";
 
 export type OfficerDecision = "revision" | "reject" | "approve";
 

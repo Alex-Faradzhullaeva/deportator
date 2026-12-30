@@ -130,21 +130,23 @@ export class NotificationRepository {
     document: RegistrationDocument,
     manager?: EntityManager,
   ): Promise<void> {
-    await (manager?.getRepository(RegistrationDocument) ?? this.registrationDocuments).insert(
-      document,
-    );
+    await (
+      manager?.getRepository(RegistrationDocument) ?? this.registrationDocuments
+    ).insert(document);
   }
 
   async addRevisionRequest(
     request: RevisionRequest,
     manager?: EntityManager,
   ): Promise<void> {
-    await (manager?.getRepository(RevisionRequest) ?? this.revisionRequests).insert(
-      request,
-    );
+    await (
+      manager?.getRepository(RevisionRequest) ?? this.revisionRequests
+    ).insert(request);
   }
 
-  findOpenRevisionRequest(notificationId: number): Promise<RevisionRequest | null> {
+  findOpenRevisionRequest(
+    notificationId: number,
+  ): Promise<RevisionRequest | null> {
     return this.revisionRequests.findOne({
       where: { notification: { id: notificationId }, resolvedAt: IsNull() },
       order: { id: "DESC" },
@@ -162,9 +164,9 @@ export class NotificationRepository {
     request: RevisionRequest,
     manager?: EntityManager,
   ): Promise<void> {
-    await (manager?.getRepository(RevisionRequest) ?? this.revisionRequests).save(
-      request,
-    );
+    await (
+      manager?.getRepository(RevisionRequest) ?? this.revisionRequests
+    ).save(request);
   }
 
   async listQueue(): Promise<Notification[]> {

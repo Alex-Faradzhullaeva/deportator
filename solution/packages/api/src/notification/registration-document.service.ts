@@ -1,9 +1,6 @@
 import { extname } from "node:path";
 import { Injectable } from "@nestjs/common";
-import {
-  ForbiddenException,
-  NotFoundException,
-} from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { NotificationRepository } from "./notification.repository.js";
 import { FileStorage } from "./file-storage.js";
 import { DomainError } from "../common/domain-error.js";
