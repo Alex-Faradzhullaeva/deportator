@@ -56,7 +56,17 @@ export function ApproveDialog({
             </button>
           </div>
         ) : onFileSelect ? (
-          <label className="block cursor-pointer">
+          <label
+            className="block cursor-pointer"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const file = event.dataTransfer.files[0];
+              if (file) {
+                onFileSelect(file);
+              }
+            }}
+          >
             <div className="flex flex-col items-center gap-1 rounded-xl border-2 border-dashed border-neutral-soft px-6 py-8 text-center">
               <p className="text-sm text-muted-foreground">
                 Перетащите файл сюда или нажмите, чтобы выбрать

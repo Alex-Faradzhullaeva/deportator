@@ -41,7 +41,16 @@ export function FileList({
   className,
 }: FileListProps) {
   const dropzone = onAddFiles ? (
-    <label className="block cursor-pointer">
+    <label
+      className="block cursor-pointer"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        if (event.dataTransfer.files.length > 0) {
+          onAddFiles(event.dataTransfer.files);
+        }
+      }}
+    >
       <Dropzone label={emptyLabel} />
       <input
         type="file"
