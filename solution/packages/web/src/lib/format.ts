@@ -61,15 +61,9 @@ export function formatPhone(value: string): string {
   return `+7 ${groups.join(" ")}`;
 }
 
-export function docTypeLabel(docType: string): string {
-  switch (docType) {
-    case "passport":
-      return "Паспорт";
-    case "migration_card":
-      return "Миграционная карта";
-    case "other":
-      return "Иной документ";
-    default:
-      return docType;
-  }
+export function docTypeLabel(
+  docType: string,
+  docTypes: Array<{ value: string; label: string }>,
+): string {
+  return docTypes.find((item) => item.value === docType)?.label ?? docType;
 }

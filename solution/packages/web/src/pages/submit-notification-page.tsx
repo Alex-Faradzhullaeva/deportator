@@ -77,7 +77,7 @@ export function SubmitNotificationPage({
 
   const docTypes = requirements.data?.docTypes ?? [];
   const requiredDocLabel = (type: string): string =>
-    docTypes.find((item) => item.value === type)?.label ?? type;
+    docTypeLabel(type, docTypes);
 
   const revisionNotification = useQuery({
     queryKey: ["notification", revisionId],
@@ -317,7 +317,7 @@ export function SubmitNotificationPage({
                 savedView?.attachments?.length
                   ? savedView.attachments.map((attachment) => ({
                       id: attachment.id,
-                      name: docTypeLabel(attachment.docType),
+                      name: requiredDocLabel(attachment.docType),
                       uploadedAt: attachment.uploadedAt.slice(0, 10),
                     }))
                   : undefined

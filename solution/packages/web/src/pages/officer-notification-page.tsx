@@ -231,7 +231,7 @@ export function OfficerNotificationPage({ id }: { id: number }) {
   const attachments: AttachmentItem[] = (data.attachments ?? []).map(
     (attachment) => ({
       id: attachment.id,
-      name: docTypeLabel(attachment.docType),
+      name: docTypeLabel(attachment.docType, docTypes.data?.docTypes ?? []),
       uploadedAt: attachment.uploadedAt.slice(0, 10),
     }),
   );

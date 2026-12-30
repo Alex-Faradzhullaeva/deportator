@@ -88,6 +88,13 @@ export function NotificationDetailPage({ id }: { id: number }) {
     queryKey: ["notification-history", id],
     queryFn: () => api<HistoryEntry[]>(`/notifications/${String(id)}/history`),
   });
+  const docTypes = useQuery({
+    queryKey: ["reference-document-types"],
+    queryFn: () =>
+      api<{ docTypes: Array<{ value: string; label: string }> }>(
+        "/reference/document-types",
+      ),
+  });
 
   const downloadDocument = useMutation({
     mutationFn: () =>
@@ -144,10 +151,11 @@ export function NotificationDetailPage({ id }: { id: number }) {
     },
   ];
 
+  const docTypeList = docTypes.data?.docTypes ?? [];
   const attachments: AttachmentItem[] = (data.attachments ?? []).map(
     (attachment) => ({
       id: attachment.id,
-      name: docTypeLabel(attachment.docType),
+      name: docTypeLabel(attachment.docType, docTypeList),
       uploadedAt: attachment.uploadedAt.slice(0, 10),
     }),
   );
@@ -158,7 +166,7 @@ export function NotificationDetailPage({ id }: { id: number }) {
   const revisionDescription = [
     revisionEntry?.comment,
     (revisionEntry?.requestedDocTypes?.length ?? 0) > 0
-      ? `Дослать документы: ${(revisionEntry?.requestedDocTypes ?? []).map(docTypeLabel).join(", ")}`
+      ? `Дослать документы: ${(revisionEntry?.requestedDocTypes ?? []).map((type) => docTypeLabel(type, docTypeList)).join(", ")}`
       : undefined,
   ]
     .filter(Boolean)
